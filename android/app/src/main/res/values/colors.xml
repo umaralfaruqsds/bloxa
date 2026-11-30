@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BLOXA design tokens (same values as desktop/resources/com/bloxa/ui/bloxa.css). -->
+<resources>
+    <color name="bx_bg">#0E1320</color>
+    <color name="bx_surface">#161D2E</color>
+    <color name="bx_surface_2">#1E2740</color>
+    <color name="bx_border">#2A3552</color>
+    <color name="bx_text">#E8ECF5</color>
+    <color name="bx_text_muted">#9AA6C0</color>
+    <color name="bx_accent">#14B8A6</color>
+    <color name="bx_on_accent">#04201C</color>
+    <color name="bx_accent_2">#FB7185</color>
+    <color name="bx_gold">#FACC15</color>
+    <color name="bx_danger">#F87171</color>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original BLOXA mark: a stacked block "B" built from three offset cubes (vector, no bitmaps). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#14B8A6" android:pathData="M34,30 L62,30 L62,52 L34,52 Z" />
+    <path android:fillColor="#0D9488" android:pathData="M62,30 L70,36 L70,58 L62,52 Z" />
+    <path android:fillColor="#FB7185" android:pathData="M34,56 L66,56 L66,78 L34,78 Z" />
+    <path android:fillColor="#BE123C" android:pathData="M66,56 L74,62 L74,84 L66,78 Z" />
+    <path android:fillColor="#E8ECF5" android:pathData="M30,26 L38,26 L38,82 L30,82 Z" />
+</vector>

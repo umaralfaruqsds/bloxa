@@ -49,9 +49,11 @@ begin
   set local role anon;
   assert (select count(*) from public.game_categories) >= 8, 'anon: can list categories'; n := n + 1;
   assert (select count(*) from public.marketplace_items) >= 13, 'anon: can browse store'; n := n + 1;
+  -- anon: only id/username/display_name of developers with a published game (migration 0011)
+  assert (select count(*) from public.profiles) = 0, 'anon: no profiles visible without published games'; n := n + 1;
   begin
-    perform 1 from public.profiles limit 1;
-    raise exception 'TESTFAIL: anon must not read profiles';
+    perform bio from public.profiles limit 1;
+    raise exception 'TESTFAIL: anon must not read profile bio';
   exception when insufficient_privilege then n := n + 1; end;
   assert public.username_available('FreshName') and not public.username_available('testalpha'),
     'anon: username_available'; n := n + 1;
@@ -250,6 +252,8 @@ begin
   set local role anon;
   assert exists (select 1 from public.games where id = g and status = 'published'), 'visibility: anon sees published game'; n := n + 1;
   assert exists (select 1 from public.game_versions where id = ver), 'visibility: anon sees approved version'; n := n + 1;
+  assert (select username from public.profiles where id = a) = 'TestAlpha', 'visibility: anon sees published developer credit'; n := n + 1;
+  assert not exists (select 1 from public.profiles where id = b), 'visibility: anon cannot see non-developer players'; n := n + 1;
   reset role;
 
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);

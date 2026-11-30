@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Bloxa" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bx_bg</item>
+        <item name="android:statusBarColor">@color/bx_bg</item>
+        <item name="android:navigationBarColor">@color/bx_surface</item>
+        <item name="android:colorAccent">@color/bx_accent</item>
+        <item name="android:colorPrimary">@color/bx_accent</item>
+        <item name="android:textColorPrimary">@color/bx_text</item>
+        <item name="android:textColorSecondary">@color/bx_text_muted</item>
+        <item name="android:textColorHint">@color/bx_text_muted</item>
+    </style>
+</resources>
