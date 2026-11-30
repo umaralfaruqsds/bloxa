@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bloxa.dev/contracts/profiles/profile.schema.json",
+  "title": "Profile",
+  "description": "GET /rest/v1/profiles?select=id,username,display_name,avatar_url,bio,created_at,updated_at&id=eq.{id}",
+  "type": "object",
+  "required": ["id", "username", "display_name", "avatar_url", "bio", "created_at", "updated_at"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "username": { "type": "string", "pattern": "^[A-Za-z0-9_]{3,20}$" },
+    "display_name": { "type": "string", "minLength": 1, "maxLength": 32 },
+    "avatar_url": { "type": ["string", "null"], "maxLength": 500 },
+    "bio": { "type": ["string", "null"], "maxLength": 200 },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" }
+  }
+}

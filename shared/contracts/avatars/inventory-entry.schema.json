@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bloxa.dev/contracts/avatars/inventory-entry.schema.json",
+  "title": "AvatarInventoryEntry",
+  "type": "object",
+  "required": [
+    "source",
+    "acquired_at",
+    "item"
+  ],
+  "properties": {
+    "source": {
+      "enum": [
+        "default",
+        "purchase",
+        "reward",
+        "grant"
+      ]
+    },
+    "acquired_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "item": {
+      "$ref": "catalog-item.schema.json"
+    }
+  }
+}

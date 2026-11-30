@@ -1,0 +1,77 @@
+{
+  "description": "Canonical REST endpoints and PostgREST select strings. Android (C++: bloxa::api::Endpoints) and Desktop (Java: com.bloxa.networking.Endpoints) embed these exact strings and their unit tests assert equality with this file. Paths are relative to BLOXA_SUPABASE_URL. Every request sends 'apikey: <publishable key>'; authenticated requests also send 'Authorization: Bearer <access_token>'.",
+  "pagination": {
+    "style": "limit/offset query parameters",
+    "default_limit": 24,
+    "max_limit": 50,
+    "total_count": "Send 'Prefer: count=exact' and read the total from the Content-Range response header ('0-23/120')."
+  },
+  "auth": {
+    "sign_up": "POST /auth/v1/signup",
+    "sign_in": "POST /auth/v1/token?grant_type=password",
+    "refresh": "POST /auth/v1/token?grant_type=refresh_token",
+    "sign_out": "POST /auth/v1/logout?scope=local",
+    "recover": "POST /auth/v1/recover"
+  },
+  "rest": {
+    "my_account": "POST /rest/v1/rpc/get_my_account",
+    "username_available": "POST /rest/v1/rpc/username_available",
+    "profile_by_id": "GET /rest/v1/profiles?select=id,username,display_name,avatar_url,bio,created_at,updated_at&id=eq.{id}",
+    "profile_by_username": "GET /rest/v1/profiles?select=id,username,display_name,avatar_url,bio,created_at,updated_at&username=ilike.{username}",
+    "update_profile": "PATCH /rest/v1/profiles?id=eq.{id}",
+    "update_settings": "PATCH /rest/v1/user_settings?user_id=eq.{id}",
+
+    "categories": "GET /rest/v1/game_categories?select=id,slug,name,sort_order&order=sort_order.asc",
+    "games_list": "GET /rest/v1/games?select=id,developer_id,title,slug,description,thumbnail_url,category_id,status,current_version_id,play_count,favorite_count,rating_count,rating_avg,published_at,created_at,updated_at,developer:profiles!games_developer_id_fkey(username,display_name)&status=eq.published",
+    "game_detail": "GET /rest/v1/games?select=id,developer_id,title,slug,description,thumbnail_url,category_id,status,current_version_id,play_count,favorite_count,rating_count,rating_avg,published_at,created_at,updated_at,developer:profiles!games_developer_id_fkey(username,display_name)&id=eq.{id}",
+    "my_games": "GET /rest/v1/games?select=id,developer_id,title,slug,description,thumbnail_url,category_id,status,current_version_id,play_count,favorite_count,rating_count,rating_avg,published_at,created_at,updated_at&developer_id=eq.{id}&order=updated_at.desc",
+    "create_game": "POST /rest/v1/games",
+    "update_game": "PATCH /rest/v1/games?id=eq.{id}",
+    "game_reviews": "GET /rest/v1/game_reviews?select=id,game_id,user_id,rating,body,created_at,updated_at,author:profiles!game_reviews_user_id_fkey(username,display_name)&game_id=eq.{id}&order=created_at.desc",
+    "upsert_review": "POST /rest/v1/game_reviews?on_conflict=game_id,user_id",
+    "favorites": "GET /rest/v1/game_favorites?select=game_id,created_at&order=created_at.desc",
+    "add_favorite": "POST /rest/v1/game_favorites",
+    "remove_favorite": "DELETE /rest/v1/game_favorites?game_id=eq.{id}",
+    "record_play": "POST /rest/v1/rpc/record_play",
+    "game_versions": "GET /rest/v1/game_versions?select=id,game_id,version_label,changelog,package_path,package_sha256,package_size,status,created_at&game_id=eq.{id}&order=created_at.desc",
+    "create_version": "POST /rest/v1/game_versions",
+    "submit_version": "POST /rest/v1/rpc/submit_game_version",
+    "withdraw_publication": "POST /rest/v1/rpc/withdraw_publication",
+    "game_stats": "GET /rest/v1/game_daily_stats?select=day,plays,favorites&game_id=eq.{id}&order=day.desc&limit=30",
+    "apply_developer": "POST /rest/v1/rpc/apply_for_developer",
+    "developer_profile": "GET /rest/v1/developer_profiles?select=user_id,studio_name,about,website,application_status,review_note,created_at&user_id=eq.{id}",
+    "developer_permissions": "GET /rest/v1/developer_permissions?select=can_publish,can_upload_assets,max_games&user_id=eq.{id}",
+
+    "list_friends": "POST /rest/v1/rpc/list_friends",
+    "send_friend_request": "POST /rest/v1/rpc/send_friend_request",
+    "respond_friend_request": "POST /rest/v1/rpc/respond_friend_request",
+    "remove_friend": "POST /rest/v1/rpc/remove_friend",
+    "block_user": "POST /rest/v1/rpc/block_user",
+    "unblock_user": "POST /rest/v1/rpc/unblock_user",
+    "blocked_users": "GET /rest/v1/blocked_users?select=blocked_id,created_at",
+    "notifications": "GET /rest/v1/notifications?select=id,user_id,kind,payload,read_at,created_at&order=created_at.desc",
+    "mark_notifications_read": "POST /rest/v1/rpc/mark_notifications_read",
+    "report_user": "POST /rest/v1/rpc/report_user",
+    "report_game": "POST /rest/v1/rpc/report_game",
+
+    "avatar_catalog": "GET /rest/v1/avatar_catalog?select=id,slug,name,slot,rarity,appearance,is_default&order=slot.asc,name.asc",
+    "avatar_equipment": "GET /rest/v1/avatar_equipment?select=slot,item:avatar_catalog(id,slug,name,slot,rarity,appearance,is_default)&user_id=eq.{id}",
+    "avatar_inventory": "GET /rest/v1/avatar_inventory?select=source,acquired_at,item:avatar_catalog(id,slug,name,slot,rarity,appearance,is_default)&order=acquired_at.desc",
+    "equip_item": "POST /rest/v1/rpc/equip_item",
+    "unequip_slot": "POST /rest/v1/rpc/unequip_slot",
+    "marketplace_items": "GET /rest/v1/marketplace_items?select=id,price_credits,is_listed,available_from,available_until,item:avatar_catalog(id,slug,name,slot,rarity,appearance,is_default)&is_listed=eq.true&order=price_credits.asc",
+    "purchase_item": "POST /rest/v1/rpc/purchase_item",
+    "claim_daily_reward": "POST /rest/v1/rpc/claim_daily_reward",
+    "transactions": "GET /rest/v1/marketplace_transactions?select=id,kind,amount,balance_after,marketplace_item_id,reward_id,reason,created_at&order=created_at.desc"
+  },
+  "storage": {
+    "public_object": "GET /storage/v1/object/public/{bucket}/{path}",
+    "upload": "POST /storage/v1/object/{bucket}/{path}",
+    "upsert_header": "x-upsert: true",
+    "sign_package": "POST /storage/v1/object/sign/game-packages/{path}"
+  },
+  "realtime": {
+    "websocket": "wss://{project}.supabase.co/realtime/v1/websocket?apikey={publishable_key}&vsn=1.0.0",
+    "notifications_channel": "postgres_changes: event=INSERT schema=public table=notifications filter=user_id=eq.{id}"
+  }
+}

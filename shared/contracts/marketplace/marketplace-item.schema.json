@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bloxa.dev/contracts/marketplace/marketplace-item.schema.json",
+  "title": "MarketplaceItem",
+  "type": "object",
+  "required": [
+    "id",
+    "price_credits",
+    "is_listed",
+    "available_from",
+    "available_until",
+    "item"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "price_credits": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "is_listed": {
+      "type": "boolean"
+    },
+    "available_from": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "available_until": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "item": {
+      "$ref": "../avatars/catalog-item.schema.json"
+    }
+  }
+}

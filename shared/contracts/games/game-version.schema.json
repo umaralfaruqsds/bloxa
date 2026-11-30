@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bloxa.dev/contracts/games/game-version.schema.json",
+  "title": "GameVersion",
+  "type": "object",
+  "required": [
+    "id",
+    "game_id",
+    "version_label",
+    "changelog",
+    "package_path",
+    "package_sha256",
+    "package_size",
+    "status",
+    "created_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "game_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "version_label": {
+      "type": "string",
+      "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}$"
+    },
+    "changelog": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "package_path": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "package_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "package_size": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "submitted",
+        "approved",
+        "rejected"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

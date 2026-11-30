@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bloxa.dev/contracts/games/game.schema.json",
+  "title": "Game",
+  "description": "Row of public.games as selected by common/queries.json 'games_list' / 'game_detail'. 'developer' is an embedded profile subset and is null for anonymous callers.",
+  "type": "object",
+  "required": [
+    "id",
+    "developer_id",
+    "title",
+    "slug",
+    "description",
+    "thumbnail_url",
+    "category_id",
+    "status",
+    "current_version_id",
+    "play_count",
+    "favorite_count",
+    "rating_count",
+    "rating_avg",
+    "published_at",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "developer_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 60
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{3,80}$"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 4000
+    },
+    "thumbnail_url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "category_id": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "pending",
+        "published",
+        "rejected",
+        "removed"
+      ]
+    },
+    "current_version_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "play_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "favorite_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "rating_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "rating_avg": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 5
+    },
+    "published_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "developer": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "username",
+        "display_name"
+      ],
+      "properties": {
+        "username": {
+          "type": "string"
+        },
+        "display_name": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bloxa.dev/contracts/avatars/catalog-item.schema.json",
+  "title": "AvatarCatalogItem",
+  "description": "Avatar item. Both clients render 'appearance' as vector art (no bitmap assets).",
+  "type": "object",
+  "required": [
+    "id",
+    "slug",
+    "name",
+    "slot",
+    "rarity",
+    "appearance",
+    "is_default"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{2,48}$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "slot": {
+      "$ref": "#/$defs/slot"
+    },
+    "rarity": {
+      "enum": [
+        "common",
+        "uncommon",
+        "rare",
+        "epic",
+        "legendary"
+      ]
+    },
+    "appearance": {
+      "type": "object",
+      "required": [
+        "shape",
+        "primary",
+        "secondary"
+      ],
+      "properties": {
+        "shape": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]{2,32}$"
+        },
+        "primary": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "secondary": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        }
+      }
+    },
+    "is_default": {
+      "type": "boolean"
+    }
+  },
+  "$defs": {
+    "slot": {
+      "enum": [
+        "hat",
+        "hair",
+        "face",
+        "shirt",
+        "pants",
+        "shoes",
+        "accessory",
+        "back"
+      ]
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bloxa.dev/contracts/profiles/profile-update.schema.json",
+  "title": "ProfileUpdateRequest",
+  "description": "PATCH /rest/v1/profiles?id=eq.{auth.uid} with Prefer: return=representation. Only these columns are writable; the server re-validates everything (text filter, username uniqueness, avatar_url location).",
+  "type": "object",
+  "minProperties": 1,
+  "additionalProperties": false,
+  "properties": {
+    "username": { "type": "string", "pattern": "^[A-Za-z0-9_]{3,20}$" },
+    "display_name": { "type": "string", "minLength": 1, "maxLength": 32 },
+    "avatar_url": { "type": ["string", "null"], "maxLength": 500 },
+    "bio": { "type": ["string", "null"], "maxLength": 200 }
+  }
+}

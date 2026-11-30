@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bloxa.dev/contracts/games/game-create.schema.json",
+  "title": "GameCreateRequest",
+  "description": "POST /rest/v1/games (approved developers only). Server forces status=draft and developer_id=auth.uid(), and generates the slug.",
+  "type": "object",
+  "required": [
+    "title"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 60
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 4000
+    },
+    "category_id": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    }
+  }
+}

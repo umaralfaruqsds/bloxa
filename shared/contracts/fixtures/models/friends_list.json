@@ -1,0 +1,28 @@
+[
+  {
+    "id": "6f5e4d3c-2b1a-4098-8765-43210fedcba9",
+    "status": "accepted",
+    "direction": "mutual",
+    "user": {
+      "id": "c2b8e4f0-5a6d-4e3b-8f21-9d7c6b5a4e32",
+      "username": "BrunoBuilds",
+      "display_name": "Bruno",
+      "avatar_url": null,
+      "created_at": "2026-11-30T09:20:00+00:00"
+    },
+    "created_at": "2026-11-30T12:00:00+00:00"
+  },
+  {
+    "id": "7a6b5c4d-3e2f-4109-9876-5432fedcba98",
+    "status": "pending",
+    "direction": "incoming",
+    "user": {
+      "id": "d4c3b2a1-0f9e-48d7-b6a5-948372615049",
+      "username": "CleoCraft",
+      "display_name": "Cleo",
+      "avatar_url": "https://kccybeynaodahixmjrzw.supabase.co/storage/v1/object/public/profile-assets/d4c3b2a1-0f9e-48d7-b6a5-948372615049/avatar.png",
+      "created_at": "2026-11-30T09:25:00+00:00"
+    },
+    "created_at": "2026-11-30T12:30:00+00:00"
+  }
+]

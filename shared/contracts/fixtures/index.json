@@ -1,0 +1,71 @@
+{
+  "description": "Fixture -> schema map. Both clients parse every fixture into typed models, re-serialize, and must round-trip every contract field. scripts/contracts/validate.mjs checks each fixture against its schema. Files prefixed live_ were captured verbatim from the deployed database RPCs (rolled-back transaction).",
+  "models": [
+    {
+      "file": "models/profile.json",
+      "schema": "profiles/profile.schema.json",
+      "array": false
+    },
+    {
+      "file": "models/my_account.json",
+      "schema": "profiles/my-account.schema.json",
+      "array": false
+    },
+    {
+      "file": "models/games_list.json",
+      "schema": "games/game.schema.json",
+      "array": true
+    },
+    {
+      "file": "models/friends_list.json",
+      "schema": "social/friend-entry.schema.json",
+      "array": true
+    },
+    {
+      "file": "models/notifications.json",
+      "schema": "notifications/notification.schema.json",
+      "array": true
+    },
+    {
+      "file": "models/avatar_equipment.json",
+      "schema": "avatars/equipment-entry.schema.json",
+      "array": true
+    },
+    {
+      "file": "models/marketplace_items.json",
+      "schema": "marketplace/marketplace-item.schema.json",
+      "array": true
+    },
+    {
+      "file": "models/purchase_result.json",
+      "schema": "marketplace/purchase-result.schema.json",
+      "array": false
+    },
+    {
+      "file": "models/session.json",
+      "schema": "auth/session.schema.json",
+      "array": false
+    },
+    {
+      "file": "models/package_manifest.json",
+      "schema": "games/game-package-manifest.schema.json",
+      "array": false
+    },
+    {
+      "file": "models/live_my_account.json",
+      "schema": "profiles/my-account.schema.json",
+      "array": false
+    },
+    {
+      "file": "models/live_friends_list.json",
+      "schema": "social/friend-entry.schema.json",
+      "array": true
+    },
+    {
+      "file": "models/live_claim_reward.json",
+      "schema": "marketplace/purchase-result.schema.json",
+      "array": false
+    }
+  ],
+  "errors": "errors/error_cases.json"
+}

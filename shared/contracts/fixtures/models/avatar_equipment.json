@@ -1,0 +1,34 @@
+[
+  {
+    "slot": "shirt",
+    "item": {
+      "id": "1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9",
+      "slug": "shirt-tee-teal",
+      "name": "Teal Tee",
+      "slot": "shirt",
+      "rarity": "common",
+      "appearance": {
+        "shape": "shirt_tee",
+        "primary": "#14B8A6",
+        "secondary": "#0F766E"
+      },
+      "is_default": true
+    }
+  },
+  {
+    "slot": "accessory",
+    "item": {
+      "id": "5e4d3c2b-1a09-4f8e-8d7c-6b5a49382716",
+      "slug": "acc-scarf-mint",
+      "name": "Mint Scarf",
+      "slot": "accessory",
+      "rarity": "common",
+      "appearance": {
+        "shape": "acc_scarf",
+        "primary": "#6EE7B7",
+        "secondary": "#059669"
+      },
+      "is_default": false
+    }
+  }
+]

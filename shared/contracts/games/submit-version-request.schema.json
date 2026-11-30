@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bloxa.dev/contracts/games/submit-version-request.schema.json",
+  "title": "SubmitGameVersionRequest",
+  "description": "POST /rest/v1/rpc/submit_game_version. Upload the package first to game-packages/{game_id}/{name}.bloxa.",
+  "type": "object",
+  "required": [
+    "p_version_id",
+    "p_package_path",
+    "p_package_sha256",
+    "p_manifest"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "p_version_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "p_package_path": {
+      "type": "string"
+    },
+    "p_package_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "p_manifest": {
+      "$ref": "game-package-manifest.schema.json"
+    }
+  }
+}

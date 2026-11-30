@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bloxa.dev/contracts/social/friend-entry.schema.json",
+  "title": "FriendEntry",
+  "description": "Element of POST /rest/v1/rpc/list_friends (array) and the result of rpc/send_friend_request.",
+  "type": "object",
+  "required": [
+    "id",
+    "status",
+    "direction",
+    "user",
+    "created_at"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "enum": [
+        "pending",
+        "accepted"
+      ]
+    },
+    "direction": {
+      "enum": [
+        "incoming",
+        "outgoing",
+        "mutual"
+      ]
+    },
+    "user": {
+      "$ref": "../profiles/profile-summary.schema.json"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

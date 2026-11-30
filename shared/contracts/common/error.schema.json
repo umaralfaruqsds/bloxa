@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bloxa.dev/contracts/common/error.schema.json",
+  "title": "BloxaError",
+  "description": "The ONE error shape both clients surface to UI code. Raw Supabase responses (PostgREST, GoTrue, Storage, transport failures) are normalized into this using the algorithm in error-codes.json.",
+  "type": "object",
+  "required": ["error"],
+  "additionalProperties": false,
+  "properties": {
+    "error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "$ref": "#/$defs/code" },
+        "message": { "type": "string", "minLength": 1, "maxLength": 500 }
+      }
+    }
+  },
+  "$defs": {
+    "code": {
+      "type": "string",
+      "enum": [
+        "UNAUTHORIZED", "SESSION_EXPIRED", "FORBIDDEN", "ACCOUNT_RESTRICTED", "NOT_FOUND", "CONFLICT",
+        "VALIDATION_FAILED", "TEXT_REJECTED", "USERNAME_TAKEN", "RATE_LIMITED", "QUOTA_EXCEEDED",
+        "INSUFFICIENT_FUNDS", "ALREADY_OWNED", "NOT_OWNED", "REWARD_LIMIT_REACHED", "INVALID_PACKAGE",
+        "INVALID_CREDENTIALS", "EMAIL_NOT_CONFIRMED", "WEAK_PASSWORD", "AUTH_ERROR",
+        "NETWORK_ERROR", "SERVER_ERROR", "UNKNOWN"
+      ]
+    }
+  }
+}

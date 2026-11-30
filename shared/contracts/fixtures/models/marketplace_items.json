@@ -1,0 +1,42 @@
+[
+  {
+    "id": "2c3d4e5f-6071-4829-93a4-b5c6d7e8f901",
+    "price_credits": 35,
+    "is_listed": true,
+    "available_from": null,
+    "available_until": null,
+    "item": {
+      "id": "5e4d3c2b-1a09-4f8e-8d7c-6b5a49382716",
+      "slug": "acc-scarf-mint",
+      "name": "Mint Scarf",
+      "slot": "accessory",
+      "rarity": "common",
+      "appearance": {
+        "shape": "acc_scarf",
+        "primary": "#6EE7B7",
+        "secondary": "#059669"
+      },
+      "is_default": false
+    }
+  },
+  {
+    "id": "3d4e5f60-7182-493a-a4b5-c6d7e8f90123",
+    "price_credits": 600,
+    "is_listed": true,
+    "available_from": "2026-11-01T00:00:00+00:00",
+    "available_until": "2026-12-31T23:59:59+00:00",
+    "item": {
+      "id": "9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d",
+      "slug": "hat-crown-gold",
+      "name": "Pixel Crown",
+      "slot": "hat",
+      "rarity": "epic",
+      "appearance": {
+        "shape": "hat_crown",
+        "primary": "#FACC15",
+        "secondary": "#CA8A04"
+      },
+      "is_default": false
+    }
+  }
+]

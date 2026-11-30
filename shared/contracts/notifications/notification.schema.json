@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bloxa.dev/contracts/notifications/notification.schema.json",
+  "title": "Notification",
+  "description": "GET /rest/v1/notifications?select=*&order=created_at.desc. Also delivered as Realtime INSERT events on public.notifications (filter user_id=eq.{uid}).",
+  "type": "object",
+  "required": [
+    "id",
+    "user_id",
+    "kind",
+    "payload",
+    "read_at",
+    "created_at"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "user_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "kind": {
+      "enum": [
+        "friend_request",
+        "friend_accepted",
+        "game_approved",
+        "game_rejected",
+        "developer_approved",
+        "developer_rejected",
+        "moderation_notice",
+        "reward_granted",
+        "system"
+      ]
+    },
+    "payload": {
+      "type": "object"
+    },
+    "read_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

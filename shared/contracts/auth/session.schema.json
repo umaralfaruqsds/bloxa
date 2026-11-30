@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bloxa.dev/contracts/auth/session.schema.json",
+  "title": "Session",
+  "description": "Subset of the GoTrue token response both clients rely on. Unknown extra fields are ignored. Stored only in OS-protected storage (Android Keystore / Windows DPAPI).",
+  "type": "object",
+  "required": ["access_token", "token_type", "expires_in", "expires_at", "refresh_token", "user"],
+  "properties": {
+    "access_token": { "type": "string", "minLength": 1 },
+    "token_type": { "const": "bearer" },
+    "expires_in": { "type": "integer", "minimum": 1 },
+    "expires_at": { "type": "integer", "description": "Unix seconds" },
+    "refresh_token": { "type": "string", "minLength": 1 },
+    "user": {
+      "type": "object",
+      "required": ["id", "email"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "email": { "type": "string" },
+        "email_confirmed_at": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bloxa.dev/contracts/games/game-package-manifest.schema.json",
+  "title": "BloxaPackageManifest",
+  "description": "manifest.json at the root of a .bloxa package (a ZIP). V2 packages are DATA ONLY: declarative scenes and media rendered by the BLOXA scene runtime. Executable code ('scripts') is rejected by the server (private.validate_manifest). See docs/ARCHITECTURE.md#game-packages.",
+  "type": "object",
+  "required": [
+    "format",
+    "format_version",
+    "runtime",
+    "entry_scene",
+    "title"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "bloxa-package"
+    },
+    "format_version": {
+      "const": "1"
+    },
+    "runtime": {
+      "const": "bloxa-scene-v1"
+    },
+    "entry_scene": {
+      "type": "string",
+      "pattern": "^scenes/[A-Za-z0-9_-]{1,64}\\.json$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 60
+    },
+    "max_players": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1,
+      "description": "V2 is single-player only."
+    },
+    "assets": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "string",
+        "pattern": "^(textures|audio|models)/[A-Za-z0-9_./-]{1,120}\\.(png|webp|ogg|glb)$"
+      }
+    }
+  }
+}

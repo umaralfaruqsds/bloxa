@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bloxa.dev/contracts/marketplace/purchase-result.schema.json",
+  "title": "CreditResult",
+  "description": "Result of rpc/purchase_item {p_marketplace_item_id, p_idempotency_key} and rpc/claim_daily_reward {}. Clients generate one idempotency key (UUID v4) per purchase intent and reuse it on retries.",
+  "type": "object",
+  "required": [
+    "transaction",
+    "balance"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "transaction": {
+      "$ref": "transaction.schema.json"
+    },
+    "balance": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

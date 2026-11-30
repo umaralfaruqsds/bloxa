@@ -1,0 +1,108 @@
+{
+  "description": "Raw Supabase responses -> normalized BloxaError. Both clients must produce exactly 'expected' for every case. http_status 0 with transport_error means no HTTP response was received.",
+  "cases": [
+    {
+      "name": "rpc business error carries code and detail",
+      "http_status": 400,
+      "body": { "code": "P0001", "message": "INSUFFICIENT_FUNDS", "details": "Not enough credits.", "hint": null },
+      "expected": { "error": { "code": "INSUFFICIENT_FUNDS", "message": "Not enough credits." } }
+    },
+    {
+      "name": "rpc error without detail uses default message",
+      "http_status": 400,
+      "body": { "code": "P0001", "message": "RATE_LIMITED", "details": null, "hint": null },
+      "expected": { "error": { "code": "RATE_LIMITED", "message": "Too many requests. Please wait and try again." } }
+    },
+    {
+      "name": "rpc error with unknown code becomes UNKNOWN",
+      "http_status": 400,
+      "body": { "code": "P0001", "message": "SOMETHING_NEW", "details": "Server said something.", "hint": null },
+      "expected": { "error": { "code": "UNKNOWN", "message": "Server said something." } }
+    },
+    {
+      "name": "permission denied hides raw database text",
+      "http_status": 403,
+      "body": { "code": "42501", "message": "permission denied for table wallets", "details": null, "hint": null },
+      "expected": { "error": { "code": "FORBIDDEN", "message": "You don't have permission to do that." } }
+    },
+    {
+      "name": "RLS violation on insert",
+      "http_status": 403,
+      "body": { "code": "42501", "message": "new row violates row-level security policy for table \"game_reviews\"", "details": null, "hint": null },
+      "expected": { "error": { "code": "FORBIDDEN", "message": "You don't have permission to do that." } }
+    },
+    {
+      "name": "unique violation",
+      "http_status": 409,
+      "body": { "code": "23505", "message": "duplicate key value violates unique constraint", "details": "Key (user_id, game_id) already exists.", "hint": null },
+      "expected": { "error": { "code": "CONFLICT", "message": "That already exists." } }
+    },
+    {
+      "name": "single row expected but none found",
+      "http_status": 406,
+      "body": { "code": "PGRST116", "message": "JSON object requested, multiple (or no) rows returned", "details": "The result contains 0 rows", "hint": null },
+      "expected": { "error": { "code": "NOT_FOUND", "message": "We couldn't find that." } }
+    },
+    {
+      "name": "expired JWT at PostgREST",
+      "http_status": 401,
+      "body": { "code": "PGRST301", "message": "JWT expired", "details": null, "hint": null },
+      "expected": { "error": { "code": "SESSION_EXPIRED", "message": "Your session has expired. Please sign in again." } }
+    },
+    {
+      "name": "auth invalid credentials",
+      "http_status": 400,
+      "body": { "code": 400, "error_code": "invalid_credentials", "msg": "Invalid login credentials" },
+      "expected": { "error": { "code": "INVALID_CREDENTIALS", "message": "Invalid login credentials" } }
+    },
+    {
+      "name": "auth weak password",
+      "http_status": 422,
+      "body": { "code": 422, "error_code": "weak_password", "msg": "Password should be at least 10 characters." },
+      "expected": { "error": { "code": "WEAK_PASSWORD", "message": "Password should be at least 10 characters." } }
+    },
+    {
+      "name": "auth refresh token reused",
+      "http_status": 400,
+      "body": { "code": 400, "error_code": "refresh_token_already_used", "msg": "" },
+      "expected": { "error": { "code": "SESSION_EXPIRED", "message": "Your session has expired. Please sign in again." } }
+    },
+    {
+      "name": "auth unknown error_code",
+      "http_status": 400,
+      "body": { "code": 400, "error_code": "mfa_challenge_expired", "msg": "MFA challenge expired" },
+      "expected": { "error": { "code": "AUTH_ERROR", "message": "MFA challenge expired" } }
+    },
+    {
+      "name": "oauth-style auth error",
+      "http_status": 400,
+      "body": { "error": "invalid_grant", "error_description": "Invalid Refresh Token: Refresh Token Not Found" },
+      "expected": { "error": { "code": "INVALID_CREDENTIALS", "message": "Invalid Refresh Token: Refresh Token Not Found" } }
+    },
+    {
+      "name": "rate limited by gateway with non-json body",
+      "http_status": 429,
+      "body": "Too Many Requests",
+      "expected": { "error": { "code": "RATE_LIMITED", "message": "Too many requests. Please wait and try again." } }
+    },
+    {
+      "name": "server error",
+      "http_status": 503,
+      "body": null,
+      "expected": { "error": { "code": "SERVER_ERROR", "message": "BLOXA is having trouble right now. Please try again later." } }
+    },
+    {
+      "name": "unmapped 4xx",
+      "http_status": 418,
+      "body": {},
+      "expected": { "error": { "code": "UNKNOWN", "message": "Something went wrong." } }
+    },
+    {
+      "name": "transport failure",
+      "http_status": 0,
+      "transport_error": true,
+      "body": null,
+      "expected": { "error": { "code": "NETWORK_ERROR", "message": "Can't reach BLOXA. Check your connection." } }
+    }
+  ]
+}

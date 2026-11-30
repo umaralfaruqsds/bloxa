@@ -1,0 +1,12 @@
+{
+  "format": "bloxa-package",
+  "format_version": "1",
+  "runtime": "bloxa-scene-v1",
+  "entry_scene": "scenes/main.json",
+  "title": "Sky Obby",
+  "max_players": 1,
+  "assets": [
+    "textures/island.png",
+    "audio/jump.ogg"
+  ]
+}

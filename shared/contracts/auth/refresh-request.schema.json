@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bloxa.dev/contracts/auth/refresh-request.schema.json",
+  "title": "RefreshRequest",
+  "description": "POST /auth/v1/token?grant_type=refresh_token. Refresh tokens rotate: always persist the new one atomically.",
+  "type": "object",
+  "required": ["refresh_token"],
+  "additionalProperties": false,
+  "properties": { "refresh_token": { "type": "string", "minLength": 1 } }
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bloxa.dev/contracts/profiles/profile-summary.schema.json",
+  "title": "ProfileSummary",
+  "description": "Minimal public identity used in lists (friends, reviews, developer credit). Requires an authenticated caller.",
+  "type": "object",
+  "required": ["id", "username", "display_name", "avatar_url", "created_at"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "username": { "type": "string", "pattern": "^[A-Za-z0-9_]{3,20}$" },
+    "display_name": { "type": "string", "minLength": 1, "maxLength": 32 },
+    "avatar_url": { "type": ["string", "null"], "maxLength": 500 },
+    "created_at": { "type": "string", "format": "date-time" }
+  }
+}

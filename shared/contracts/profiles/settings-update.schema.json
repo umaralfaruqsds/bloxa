@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bloxa.dev/contracts/profiles/settings-update.schema.json",
+  "title": "SettingsUpdateRequest",
+  "description": "PATCH /rest/v1/user_settings?user_id=eq.{auth.uid}",
+  "type": "object",
+  "minProperties": 1,
+  "additionalProperties": false,
+  "properties": {
+    "theme": { "enum": ["system", "light", "dark"] },
+    "language": { "type": "string", "pattern": "^[a-z]{2}(-[A-Z]{2})?$" },
+    "allow_friend_requests": { "type": "boolean" },
+    "notify_friend_requests": { "type": "boolean" },
+    "notify_game_updates": { "type": "boolean" }
+  }
+}

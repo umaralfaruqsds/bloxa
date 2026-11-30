@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bloxa.dev/contracts/marketplace/wallet.schema.json",
+  "title": "Wallet",
+  "description": "Virtual credits only. Never client-writable.",
+  "type": "object",
+  "required": [
+    "balance",
+    "lifetime_earned"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "balance": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "lifetime_earned": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

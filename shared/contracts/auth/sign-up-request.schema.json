@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bloxa.dev/contracts/auth/sign-up-request.schema.json",
+  "title": "SignUpRequest",
+  "description": "POST /auth/v1/signup. 'data' becomes raw_user_meta_data, read once by the signup trigger to create the profile. Clients call rpc/username_available first.",
+  "type": "object",
+  "required": ["email", "password", "data"],
+  "additionalProperties": false,
+  "properties": {
+    "email": { "type": "string", "format": "email", "maxLength": 254 },
+    "password": { "type": "string", "minLength": 10, "maxLength": 72 },
+    "data": {
+      "type": "object",
+      "required": ["username", "display_name"],
+      "additionalProperties": false,
+      "properties": {
+        "username": { "type": "string", "pattern": "^[A-Za-z0-9_]{3,20}$" },
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 32 }
+      }
+    }
+  }
+}
