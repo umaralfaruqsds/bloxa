@@ -1,0 +1,148 @@
+/* BLOXA design system — Desktop (JavaFX). Tokens mirror docs/ARCHITECTURE.md#design-system and the Android theme. */
+.root {
+    -bx-bg: #0E1320;
+    -bx-surface: #161D2E;
+    -bx-surface-2: #1E2740;
+    -bx-border: #2A3552;
+    -bx-text: #E8ECF5;
+    -bx-text-muted: #9AA6C0;
+    -bx-accent: #14B8A6;
+    -bx-accent-strong: #0D9488;
+    -bx-accent-2: #FB7185;
+    -bx-gold: #FACC15;
+    -bx-danger: #F87171;
+    -fx-background-color: -bx-bg;
+    -fx-font-family: "Segoe UI", "Inter", "Helvetica Neue", sans-serif;
+    -fx-font-size: 14px;
+    -fx-text-fill: -bx-text;
+    -fx-accent: -bx-accent;
+    -fx-focus-color: -bx-accent;
+    -fx-faint-focus-color: transparent;
+}
+.root.light {
+    -bx-bg: #F4F6FB;
+    -bx-surface: #FFFFFF;
+    -bx-surface-2: #EEF1F8;
+    -bx-border: #D9DFEC;
+    -bx-text: #172033;
+    -bx-text-muted: #5B6782;
+}
+
+.label, .check-box, .radio-button { -fx-text-fill: -bx-text; }
+.muted { -fx-text-fill: -bx-text-muted; }
+.h1 { -fx-font-size: 26px; -fx-font-weight: 700; }
+.h2 { -fx-font-size: 19px; -fx-font-weight: 700; }
+.h3 { -fx-font-size: 15px; -fx-font-weight: 600; }
+.small { -fx-font-size: 12px; }
+.brand { -fx-font-size: 22px; -fx-font-weight: 800; -fx-text-fill: -bx-accent; }
+.error-text { -fx-text-fill: -bx-danger; }
+.success-text { -fx-text-fill: -bx-accent; }
+
+/* Surfaces */
+.card {
+    -fx-background-color: -bx-surface;
+    -fx-background-radius: 12;
+    -fx-border-color: -bx-border;
+    -fx-border-radius: 12;
+    -fx-padding: 16;
+}
+.card.clickable:hover { -fx-border-color: -bx-accent; -fx-cursor: hand; }
+.sidebar {
+    -fx-background-color: -bx-surface;
+    -fx-border-color: transparent -bx-border transparent transparent;
+    -fx-padding: 20 12 20 12;
+}
+.topbar { -fx-padding: 14 24 14 24; -fx-border-color: transparent transparent -bx-border transparent; }
+.content { -fx-padding: 24; }
+.scroll-pane, .scroll-pane > .viewport { -fx-background-color: transparent; -fx-background: transparent; }
+
+/* Navigation */
+.nav-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: -bx-text-muted;
+    -fx-alignment: center-left;
+    -fx-padding: 9 12 9 12;
+    -fx-background-radius: 8;
+    -fx-graphic-text-gap: 12;
+    -fx-font-size: 14px;
+}
+.nav-button:hover { -fx-background-color: -bx-surface-2; -fx-text-fill: -bx-text; }
+.nav-button.active { -fx-background-color: derive(-bx-accent, -60%); -fx-text-fill: -bx-text; }
+.nav-button .icon { -fx-fill: -bx-text-muted; }
+.nav-button.active .icon, .nav-button:hover .icon { -fx-fill: -bx-accent; }
+
+/* Buttons */
+.button {
+    -fx-background-color: -bx-surface-2;
+    -fx-text-fill: -bx-text;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 8 16 8 16;
+    -fx-cursor: hand;
+}
+.button:hover { -fx-background-color: derive(-bx-surface-2, 12%); }
+.button.primary { -fx-background-color: -bx-accent; -fx-text-fill: #04201C; -fx-font-weight: 700; }
+.button.primary:hover { -fx-background-color: derive(-bx-accent, 10%); }
+.button.danger { -fx-background-color: transparent; -fx-border-color: -bx-danger; -fx-text-fill: -bx-danger; }
+.button.ghost { -fx-background-color: transparent; -fx-text-fill: -bx-text-muted; }
+.button.ghost:hover { -fx-text-fill: -bx-text; }
+.button:disabled { -fx-opacity: 0.45; }
+.button .icon { -fx-fill: -bx-text; }
+.button.primary .icon { -fx-fill: #04201C; }
+
+/* Inputs */
+.text-field, .password-field, .text-area, .combo-box, .spinner {
+    -fx-background-color: -bx-surface-2;
+    -fx-text-fill: -bx-text;
+    -fx-prompt-text-fill: -bx-text-muted;
+    -fx-background-radius: 8;
+    -fx-border-color: -bx-border;
+    -fx-border-radius: 8;
+    -fx-padding: 8 10 8 10;
+}
+.text-area .content { -fx-background-color: -bx-surface-2; -fx-padding: 4; }
+.text-field:focused, .password-field:focused, .text-area:focused { -fx-border-color: -bx-accent; }
+.combo-box .list-cell { -fx-text-fill: -bx-text; -fx-background-color: transparent; }
+.combo-box-popup .list-view, .combo-box-popup .list-cell { -fx-background-color: -bx-surface-2; -fx-text-fill: -bx-text; }
+.combo-box-popup .list-cell:hover { -fx-background-color: -bx-border; }
+
+/* Chips / badges */
+.chip {
+    -fx-background-color: -bx-surface-2;
+    -fx-background-radius: 999;
+    -fx-padding: 5 12 5 12;
+    -fx-text-fill: -bx-text-muted;
+    -fx-cursor: hand;
+}
+.chip.selected { -fx-background-color: -bx-accent; -fx-text-fill: #04201C; -fx-font-weight: 600; }
+.badge { -fx-background-color: -bx-accent-2; -fx-background-radius: 999; -fx-padding: 1 6 1 6; -fx-text-fill: white; -fx-font-size: 11px; -fx-font-weight: 700; }
+.credits { -fx-text-fill: -bx-gold; -fx-font-weight: 700; }
+.rarity-common { -fx-text-fill: #9AA6C0; }
+.rarity-uncommon { -fx-text-fill: #34D399; }
+.rarity-rare { -fx-text-fill: #60A5FA; }
+.rarity-epic { -fx-text-fill: #C084FC; }
+.rarity-legendary { -fx-text-fill: #FACC15; }
+.status-pill { -fx-background-radius: 999; -fx-padding: 2 10 2 10; -fx-font-size: 12px; -fx-font-weight: 600; }
+.status-published { -fx-background-color: derive(#14B8A6, -55%); -fx-text-fill: #5EEAD4; }
+.status-pending { -fx-background-color: derive(#FACC15, -65%); -fx-text-fill: #FDE68A; }
+.status-draft { -fx-background-color: -bx-surface-2; -fx-text-fill: -bx-text-muted; }
+.status-rejected, .status-removed { -fx-background-color: derive(#F87171, -65%); -fx-text-fill: #FCA5A5; }
+
+/* Game cards */
+.game-card { -fx-pref-width: 220; -fx-max-width: 220; -fx-padding: 0; }
+.game-card .thumb { -fx-background-radius: 12 12 0 0; }
+.game-card .meta { -fx-padding: 10 12 12 12; }
+
+/* States */
+.state-box { -fx-alignment: center; -fx-spacing: 10; -fx-padding: 40; }
+.banner { -fx-background-color: derive(#FACC15, -70%); -fx-background-radius: 8; -fx-padding: 8 12 8 12; }
+.banner .label { -fx-text-fill: #FDE68A; }
+.toast { -fx-background-color: -bx-surface-2; -fx-background-radius: 10; -fx-border-color: -bx-border; -fx-border-radius: 10; -fx-padding: 10 16 10 16; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 18, 0, 0, 4); }
+.toast.error { -fx-border-color: -bx-danger; }
+
+.progress-indicator { -fx-progress-color: -bx-accent; }
+.separator .line { -fx-border-color: -bx-border; }
+.tooltip { -fx-background-color: -bx-surface-2; -fx-text-fill: -bx-text; -fx-font-size: 12px; }
+.list-view { -fx-background-color: transparent; -fx-border-color: transparent; }
+.list-cell { -fx-background-color: transparent; -fx-text-fill: -bx-text; -fx-padding: 6 0 6 0; }
+.table-view { -fx-background-color: -bx-surface; }
