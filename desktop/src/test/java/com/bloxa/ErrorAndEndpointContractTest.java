@@ -1,0 +1,65 @@
+package com.bloxa;
+
+import com.bloxa.core.BloxaException;
+import com.bloxa.core.ErrorMapper;
+import com.bloxa.networking.Endpoints;
+import com.bloxa.serialization.Json;
+import com.fasterxml.jackson.databind.JsonNode;
+import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestFactory;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Runs the shared error-normalization cases and checks endpoint constants against queries.json. */
+class ErrorAndEndpointContractTest {
+
+    @TestFactory
+    Stream<DynamicTest> sharedErrorCases() throws Exception {
+        JsonNode cases = ContractFixturesTest.resource("fixtures/errors/error_cases.json").get("cases");
+        List<DynamicTest> tests = new ArrayList<>();
+        for (JsonNode c : cases) {
+            tests.add(DynamicTest.dynamicTest(c.get("name").asText(), () -> {
+                BloxaException e;
+                if (c.path("transport_error").asBoolean(false)) {
+                    e = ErrorMapper.shared().transportFailure(new IOException("simulated"));
+                } else {
+                    JsonNode body = c.get("body");
+                    String raw = body == null || body.isNull() ? null : body.isTextual() ? body.asText() : Json.write(body);
+                    e = ErrorMapper.shared().fromResponse(c.get("http_status").asInt(), raw);
+                }
+                JsonNode exp = c.get("expected").get("error");
+                assertEquals(exp.get("code").asText(), e.code());
+                assertEquals(exp.get("message").asText(), e.getMessage());
+            }));
+        }
+        return tests.stream();
+    }
+
+    @Test
+    void endpointsMatchSharedContractExactly() throws Exception {
+        JsonNode q = ContractFixturesTest.resource("common/queries.json");
+        Set<String> contractKeys = new HashSet<>();
+        for (String section : List.of("auth", "rest")) {
+            q.get(section).fields().forEachRemaining(e -> {
+                contractKeys.add(e.getKey());
+                assertEquals(e.getValue().asText(), Endpoints.ALL.get(e.getKey()), "endpoint '" + e.getKey() + "' drifted from contract");
+            });
+        }
+        assertEquals(contractKeys, Endpoints.ALL.keySet(), "Java endpoints and contract must list the same keys");
+    }
+
+    @Test
+    void routePlaceholdersAreEncoded() {
+        var r = Endpoints.Route.of(Endpoints.PROFILE_BY_USERNAME).with("username", "a b&c");
+        assertTrue(r.pathAndQuery().endsWith("username=ilike.a+b%26c"));
+        assertThrows(IllegalArgumentException.class, () -> Endpoints.Route.of(Endpoints.PROFILE_BY_ID).with("nope", "x"));
+    }
+}

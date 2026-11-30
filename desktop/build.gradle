@@ -1,0 +1,77 @@
+plugins {
+    id 'application'
+    id 'org.openjfx.javafxplugin' version '0.1.0'
+}
+
+group = 'com.bloxa'
+version = '2.0.0'
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(17) }
+}
+
+repositories { mavenCentral() }
+
+ext {
+    jacksonVersion = '2.18.2'
+}
+
+javafx {
+    version = '21.0.5'
+    modules = ['javafx.controls', 'javafx.graphics']
+}
+
+dependencies {
+    implementation "com.fasterxml.jackson.core:jackson-databind:${jacksonVersion}"
+    implementation "com.fasterxml.jackson.datatype:jackson-datatype-jsr310:${jacksonVersion}"
+    // Windows DPAPI (CryptProtectData) for the session store.
+    implementation 'net.java.dev.jna:jna-platform:5.15.0'
+
+    testImplementation platform('org.junit:junit-bom:5.11.3')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// The shared contracts (error table, endpoint list, avatar render spec, fixtures) are packaged
+// from ../shared/contracts so the Desktop app reads the SAME files as Android. No copies in git.
+sourceSets {
+    main { resources { srcDir 'resources' } }
+}
+processResources {
+    from("${rootDir}/../shared/contracts") {
+        into 'contracts'
+        exclude 'fixtures/**'
+    }
+}
+processTestResources {
+    from("${rootDir}/../shared/contracts") { into 'contracts' }
+}
+
+application {
+    mainClass = 'com.bloxa.app.Launcher'
+    applicationName = 'BLOXA'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xlint:all', '-Xlint:-serial', '-Xlint:-processing']
+}
+
+test {
+    useJUnitPlatform()
+    testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat 'full' }
+}
+
+// Self-contained runnable JAR (includes JavaFX for the build platform).
+tasks.register('fatJar', Jar) {
+    group = 'build'
+    description = 'Builds build/libs/bloxa-desktop-<version>-all.jar'
+    archiveClassifier = 'all'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    manifest { attributes 'Main-Class': 'com.bloxa.app.Launcher' }
+    from sourceSets.main.output
+    dependsOn configurations.runtimeClasspath
+    from { configurations.runtimeClasspath.findAll { it.name.endsWith('jar') }.collect { zipTree(it) } } {
+        exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'module-info.class'
+    }
+}

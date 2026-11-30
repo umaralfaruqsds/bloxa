@@ -1,0 +1,146 @@
+{
+  "description": "Single source of truth for drawing BLOXA avatars as vector art. Android (C++ builds draw commands, Android Canvas paints them) and Desktop (JavaFX Canvas) both interpret THIS file. Coordinates are in the view_box grid; draw primitives sorted by layer (stable order within a layer). fill: 'primary' | 'secondary' (from the item's appearance), 'skin', 'base_cloth', or a literal #RRGGBB. ellipse uses x/y/w/h bounding box. Unknown shape keys fall back to 'fallback_by_slot'.",
+  "version": 1,
+  "view_box": [0, -8, 64, 104],
+  "palette": { "skin": "#E8B98F", "base_cloth": "#CBD5E1", "outline": "#1F2430" },
+  "layers": { "back": 0, "body": 10, "pants": 20, "shoes": 25, "shirt": 30, "accessory_low": 35, "face": 40, "hair": 50, "accessory": 55, "hat": 60 },
+  "base": [
+    { "type": "rect", "layer": 10, "fill": "skin", "x": 8, "y": 34, "w": 10, "h": 26 },
+    { "type": "rect", "layer": 10, "fill": "skin", "x": 46, "y": 34, "w": 10, "h": 26 },
+    { "type": "rect", "layer": 10, "fill": "base_cloth", "x": 18, "y": 34, "w": 28, "h": 28 },
+    { "type": "rect", "layer": 10, "fill": "base_cloth", "x": 20, "y": 62, "w": 11, "h": 26 },
+    { "type": "rect", "layer": 10, "fill": "base_cloth", "x": 33, "y": 62, "w": 11, "h": 26 },
+    { "type": "rect", "layer": 10, "fill": "skin", "x": 20, "y": 8, "w": 24, "h": 24 },
+    { "type": "rect", "layer": 10, "fill": "skin", "x": 28, "y": 31, "w": 8, "h": 3 }
+  ],
+  "shapes": {
+    "shirt_tee": [
+      { "type": "rect", "layer": 30, "fill": "primary", "x": 18, "y": 34, "w": 28, "h": 28 },
+      { "type": "rect", "layer": 30, "fill": "primary", "x": 8, "y": 34, "w": 10, "h": 10 },
+      { "type": "rect", "layer": 30, "fill": "primary", "x": 46, "y": 34, "w": 10, "h": 10 },
+      { "type": "rect", "layer": 30, "fill": "secondary", "x": 27, "y": 34, "w": 10, "h": 3 }
+    ],
+    "shirt_hoodie": [
+      { "type": "rect", "layer": 30, "fill": "primary", "x": 18, "y": 34, "w": 28, "h": 28 },
+      { "type": "rect", "layer": 30, "fill": "primary", "x": 8, "y": 34, "w": 10, "h": 24 },
+      { "type": "rect", "layer": 30, "fill": "primary", "x": 46, "y": 34, "w": 10, "h": 24 },
+      { "type": "rect", "layer": 30, "fill": "secondary", "x": 24, "y": 50, "w": 16, "h": 7 },
+      { "type": "rect", "layer": 30, "fill": "secondary", "x": 28, "y": 36, "w": 2, "h": 8 },
+      { "type": "rect", "layer": 30, "fill": "secondary", "x": 34, "y": 36, "w": 2, "h": 8 }
+    ],
+    "shirt_jacket": [
+      { "type": "rect", "layer": 30, "fill": "primary", "x": 18, "y": 34, "w": 28, "h": 28 },
+      { "type": "rect", "layer": 30, "fill": "primary", "x": 8, "y": 34, "w": 10, "h": 24 },
+      { "type": "rect", "layer": 30, "fill": "primary", "x": 46, "y": 34, "w": 10, "h": 24 },
+      { "type": "rect", "layer": 30, "fill": "secondary", "x": 31, "y": 34, "w": 2, "h": 28 },
+      { "type": "rect", "layer": 30, "fill": "secondary", "x": 8, "y": 55, "w": 10, "h": 3 },
+      { "type": "rect", "layer": 30, "fill": "secondary", "x": 46, "y": 55, "w": 10, "h": 3 }
+    ],
+    "pants_straight": [
+      { "type": "rect", "layer": 20, "fill": "primary", "x": 20, "y": 62, "w": 11, "h": 24 },
+      { "type": "rect", "layer": 20, "fill": "primary", "x": 33, "y": 62, "w": 11, "h": 24 },
+      { "type": "rect", "layer": 20, "fill": "primary", "x": 20, "y": 59, "w": 24, "h": 4 },
+      { "type": "rect", "layer": 20, "fill": "secondary", "x": 20, "y": 59, "w": 24, "h": 2 }
+    ],
+    "pants_cargo": [
+      { "type": "rect", "layer": 20, "fill": "primary", "x": 20, "y": 62, "w": 11, "h": 24 },
+      { "type": "rect", "layer": 20, "fill": "primary", "x": 33, "y": 62, "w": 11, "h": 24 },
+      { "type": "rect", "layer": 20, "fill": "primary", "x": 20, "y": 59, "w": 24, "h": 4 },
+      { "type": "rect", "layer": 20, "fill": "secondary", "x": 20, "y": 70, "w": 5, "h": 6 },
+      { "type": "rect", "layer": 20, "fill": "secondary", "x": 39, "y": 70, "w": 5, "h": 6 }
+    ],
+    "shoes_sneaker": [
+      { "type": "rect", "layer": 25, "fill": "primary", "x": 19, "y": 84, "w": 13, "h": 5 },
+      { "type": "rect", "layer": 25, "fill": "primary", "x": 32, "y": 84, "w": 13, "h": 5 },
+      { "type": "rect", "layer": 25, "fill": "secondary", "x": 19, "y": 88, "w": 13, "h": 2 },
+      { "type": "rect", "layer": 25, "fill": "secondary", "x": 32, "y": 88, "w": 13, "h": 2 }
+    ],
+    "shoes_boot": [
+      { "type": "rect", "layer": 25, "fill": "primary", "x": 19, "y": 79, "w": 13, "h": 10 },
+      { "type": "rect", "layer": 25, "fill": "primary", "x": 32, "y": 79, "w": 13, "h": 10 },
+      { "type": "rect", "layer": 25, "fill": "secondary", "x": 19, "y": 88, "w": 13, "h": 2 },
+      { "type": "rect", "layer": 25, "fill": "secondary", "x": 32, "y": 88, "w": 13, "h": 2 }
+    ],
+    "hair_short": [
+      { "type": "rect", "layer": 50, "fill": "primary", "x": 19, "y": 5, "w": 26, "h": 8 },
+      { "type": "rect", "layer": 50, "fill": "primary", "x": 19, "y": 5, "w": 4, "h": 14 },
+      { "type": "rect", "layer": 50, "fill": "primary", "x": 41, "y": 5, "w": 4, "h": 14 },
+      { "type": "rect", "layer": 50, "fill": "secondary", "x": 25, "y": 11, "w": 9, "h": 2 }
+    ],
+    "hair_spiky": [
+      { "type": "rect", "layer": 50, "fill": "primary", "x": 19, "y": 6, "w": 26, "h": 7 },
+      { "type": "polygon", "layer": 50, "fill": "primary", "points": [19, 8, 22, -2, 27, 6, 32, -4, 37, 6, 42, -2, 45, 8] },
+      { "type": "rect", "layer": 50, "fill": "secondary", "x": 19, "y": 11, "w": 26, "h": 2 }
+    ],
+    "face_smile": [
+      { "type": "ellipse", "layer": 40, "fill": "primary", "x": 25, "y": 16, "w": 5, "h": 5 },
+      { "type": "ellipse", "layer": 40, "fill": "primary", "x": 34, "y": 16, "w": 5, "h": 5 },
+      { "type": "rect", "layer": 40, "fill": "secondary", "x": 26, "y": 17, "w": 1, "h": 1 },
+      { "type": "rect", "layer": 40, "fill": "secondary", "x": 35, "y": 17, "w": 1, "h": 1 },
+      { "type": "rect", "layer": 40, "fill": "primary", "x": 28, "y": 25, "w": 8, "h": 2 },
+      { "type": "rect", "layer": 40, "fill": "primary", "x": 26, "y": 23, "w": 2, "h": 2 },
+      { "type": "rect", "layer": 40, "fill": "primary", "x": 36, "y": 23, "w": 2, "h": 2 }
+    ],
+    "face_shades": [
+      { "type": "rect", "layer": 40, "fill": "primary", "x": 22, "y": 15, "w": 20, "h": 3 },
+      { "type": "rect", "layer": 40, "fill": "primary", "x": 23, "y": 15, "w": 8, "h": 6 },
+      { "type": "rect", "layer": 40, "fill": "primary", "x": 33, "y": 15, "w": 8, "h": 6 },
+      { "type": "rect", "layer": 40, "fill": "secondary", "x": 24, "y": 16, "w": 3, "h": 2 },
+      { "type": "rect", "layer": 40, "fill": "secondary", "x": 34, "y": 16, "w": 3, "h": 2 },
+      { "type": "rect", "layer": 40, "fill": "#1F2430", "x": 29, "y": 25, "w": 6, "h": 2 }
+    ],
+    "hat_cap": [
+      { "type": "rect", "layer": 60, "fill": "primary", "x": 18, "y": 1, "w": 28, "h": 9 },
+      { "type": "rect", "layer": 60, "fill": "secondary", "x": 30, "y": 8, "w": 22, "h": 3 },
+      { "type": "rect", "layer": 60, "fill": "secondary", "x": 30, "y": 1, "w": 4, "h": 2 }
+    ],
+    "hat_beanie": [
+      { "type": "rect", "layer": 60, "fill": "primary", "x": 18, "y": -1, "w": 28, "h": 12 },
+      { "type": "rect", "layer": 60, "fill": "secondary", "x": 18, "y": 8, "w": 28, "h": 4 },
+      { "type": "ellipse", "layer": 60, "fill": "secondary", "x": 29, "y": -6, "w": 6, "h": 6 }
+    ],
+    "hat_crown": [
+      { "type": "polygon", "layer": 60, "fill": "primary", "points": [18, 10, 18, -1, 25, 5, 32, -4, 39, 5, 46, -1, 46, 10] },
+      { "type": "ellipse", "layer": 60, "fill": "secondary", "x": 30, "y": 3, "w": 4, "h": 4 },
+      { "type": "rect", "layer": 60, "fill": "secondary", "x": 18, "y": 8, "w": 28, "h": 2 }
+    ],
+    "back_cape": [
+      { "type": "polygon", "layer": 0, "fill": "primary", "points": [18, 34, 46, 34, 52, 86, 12, 86] },
+      { "type": "rect", "layer": 0, "fill": "secondary", "x": 18, "y": 34, "w": 28, "h": 4 }
+    ],
+    "back_wings": [
+      { "type": "polygon", "layer": 0, "fill": "primary", "points": [20, 38, 0, 26, 2, 54, 20, 50] },
+      { "type": "polygon", "layer": 0, "fill": "primary", "points": [44, 38, 64, 26, 62, 54, 44, 50] },
+      { "type": "polygon", "layer": 0, "fill": "secondary", "points": [20, 42, 6, 34, 7, 46, 20, 46] },
+      { "type": "polygon", "layer": 0, "fill": "secondary", "points": [44, 42, 58, 34, 57, 46, 44, 46] }
+    ],
+    "acc_headphones": [
+      { "type": "rect", "layer": 55, "fill": "primary", "x": 18, "y": 3, "w": 28, "h": 3 },
+      { "type": "rect", "layer": 55, "fill": "primary", "x": 15, "y": 13, "w": 6, "h": 11 },
+      { "type": "rect", "layer": 55, "fill": "primary", "x": 43, "y": 13, "w": 6, "h": 11 },
+      { "type": "rect", "layer": 55, "fill": "secondary", "x": 16, "y": 15, "w": 4, "h": 7 },
+      { "type": "rect", "layer": 55, "fill": "secondary", "x": 44, "y": 15, "w": 4, "h": 7 }
+    ],
+    "acc_scarf": [
+      { "type": "rect", "layer": 35, "fill": "primary", "x": 19, "y": 31, "w": 26, "h": 5 },
+      { "type": "rect", "layer": 35, "fill": "secondary", "x": 34, "y": 35, "w": 6, "h": 12 }
+    ]
+  },
+  "fallback_by_slot": {
+    "hat": [ { "type": "rect", "layer": 60, "fill": "primary", "x": 18, "y": 1, "w": 28, "h": 9 } ],
+    "hair": [ { "type": "rect", "layer": 50, "fill": "primary", "x": 19, "y": 5, "w": 26, "h": 8 } ],
+    "face": [ { "type": "rect", "layer": 40, "fill": "primary", "x": 26, "y": 17, "w": 3, "h": 3 }, { "type": "rect", "layer": 40, "fill": "primary", "x": 35, "y": 17, "w": 3, "h": 3 } ],
+    "shirt": [ { "type": "rect", "layer": 30, "fill": "primary", "x": 18, "y": 34, "w": 28, "h": 28 } ],
+    "pants": [ { "type": "rect", "layer": 20, "fill": "primary", "x": 20, "y": 62, "w": 11, "h": 24 }, { "type": "rect", "layer": 20, "fill": "primary", "x": 33, "y": 62, "w": 11, "h": 24 } ],
+    "shoes": [ { "type": "rect", "layer": 25, "fill": "primary", "x": 19, "y": 84, "w": 13, "h": 5 }, { "type": "rect", "layer": 25, "fill": "primary", "x": 32, "y": 84, "w": 13, "h": 5 } ],
+    "accessory": [ { "type": "rect", "layer": 55, "fill": "primary", "x": 19, "y": 31, "w": 26, "h": 4 } ],
+    "back": [ { "type": "rect", "layer": 0, "fill": "primary", "x": 14, "y": 34, "w": 36, "h": 48 } ]
+  },
+  "golden_test": {
+    "description": "Both clients must produce exactly these draw commands (fills resolved to #RRGGBB, upper-case) for the equipment in fixtures/models/avatar_equipment.json.",
+    "fixture": "fixtures/models/avatar_equipment.json",
+    "expected_command_count": 13,
+    "expected_first": { "type": "rect", "fill": "#E8B98F", "x": 8, "y": 34, "w": 10, "h": 26 },
+    "expected_last": { "type": "rect", "fill": "#059669", "x": 34, "y": 35, "w": 6, "h": 12 }
+  }
+}
