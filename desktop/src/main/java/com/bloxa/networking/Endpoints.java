@@ -81,6 +81,56 @@ public final class Endpoints {
     public static final String TRANSACTIONS = "GET /rest/v1/marketplace_transactions?select=id,kind,amount,balance_after,"
             + "marketplace_item_id,reward_id,reason,created_at&order=created_at.desc";
 
+    // ------------------------------------------------------------------ staff (queries.json "staff" section)
+    private static final String PERSON = "(username,display_name)";
+    public static final String STAFF_DEVELOPER_APPLICATIONS = "GET /rest/v1/developer_profiles?select=user_id,studio_name,about,website,"
+            + "application_status,created_at,applicant:profiles!developer_profiles_user_id_fkey" + PERSON
+            + "&application_status=eq.pending&order=created_at.asc";
+    public static final String STAFF_PUBLICATIONS = "GET /rest/v1/game_publications?select=id,game_id,version_id,submitted_at,"
+            + "game:games!game_publications_game_id_fkey(title,description,status),"
+            + "version:game_versions!game_publications_version_id_fkey(version_label,changelog,package_size,manifest),"
+            + "submitter:profiles!game_publications_submitted_by_fkey" + PERSON + "&status=eq.pending&order=submitted_at.asc";
+    public static final String STAFF_USER_REPORTS = "GET /rest/v1/user_reports?select=id,reported_user_id,reason,details,status,created_at,"
+            + "reporter:profiles!user_reports_reporter_id_fkey" + PERSON + ",reported:profiles!user_reports_reported_user_id_fkey" + PERSON
+            + "&status=in.(open,reviewing)&order=created_at.asc";
+    public static final String STAFF_GAME_REPORTS = "GET /rest/v1/game_reports?select=id,game_id,reason,details,status,created_at,"
+            + "reporter:profiles!game_reports_reporter_id_fkey" + PERSON + ",game:games!game_reports_game_id_fkey(title,status)"
+            + "&status=in.(open,reviewing)&order=created_at.asc";
+    public static final String REVIEW_DEVELOPER_APPLICATION = "POST /rest/v1/rpc/review_developer_application";
+    public static final String REVIEW_PUBLICATION = "POST /rest/v1/rpc/review_publication";
+    public static final String RESOLVE_REPORT = "POST /rest/v1/rpc/resolve_report";
+    public static final String MODERATE_USER = "POST /rest/v1/rpc/moderate_user";
+    public static final String MODERATE_GAME = "POST /rest/v1/rpc/moderate_game";
+
+    /** Staff-only routes, key (as in queries.json "staff") -> spec. Kept apart so player clients need not implement them. */
+    public static final Map<String, String> STAFF;
+    static {
+        Map<String, String> s = new LinkedHashMap<>();
+        s.put("staff_developer_applications", STAFF_DEVELOPER_APPLICATIONS); s.put("staff_publications", STAFF_PUBLICATIONS);
+        s.put("staff_user_reports", STAFF_USER_REPORTS); s.put("staff_game_reports", STAFF_GAME_REPORTS);
+        s.put("review_developer_application", REVIEW_DEVELOPER_APPLICATION); s.put("review_publication", REVIEW_PUBLICATION);
+        s.put("resolve_report", RESOLVE_REPORT); s.put("moderate_user", MODERATE_USER); s.put("moderate_game", MODERATE_GAME);
+        STAFF = Collections.unmodifiableMap(s);
+    }
+
+    /**
+     * Escapes a user-supplied value for a PostgREST like/ilike pattern so it is matched literally:
+     * backslash, '_' and '%' are escaped and the PostgREST wildcard '*' plus filter syntax chars (',', '(', ')')
+     * are dropped. Use for every like/ilike value built from user input.
+     */
+    public static String likeLiteral(String raw) {
+        if (raw == null) return "";
+        StringBuilder b = new StringBuilder(raw.length() + 8);
+        for (char c : raw.toCharArray()) {
+            switch (c) {
+                case '\\', '_', '%' -> b.append('\\').append(c);
+                case '*', ',', '(', ')' -> b.append(' ');
+                default -> { if (!Character.isISOControl(c)) b.append(c); }
+            }
+        }
+        return b.toString();
+    }
+
     /** key (as in queries.json) -> spec. */
     public static final Map<String, String> ALL;
     static {

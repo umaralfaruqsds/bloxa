@@ -15,7 +15,8 @@ import java.util.Map;
  * a service-role / secret key is rejected at startup so it can never ship in the desktop app.
  *
  * Resolution order: environment variables, then a {@code .env} file in the working directory or
- * any parent, then {@code ~/.bloxa/bloxa.env}.
+ * any parent, then {@code ~/.bloxa/bloxa.env}, then the {@code /bloxa-client.env} resource bundled into packaged
+ * builds (URL + publishable key only; the build refuses to bundle a secret key).
  */
 public record AppConfig(URI supabaseUrl, String publishableKey, Path dataDir) {
 
@@ -36,6 +37,7 @@ public record AppConfig(URI supabaseUrl, String publishableKey, Path dataDir) {
         for (Path dir = Path.of("").toAbsolutePath(); dir != null; dir = dir.getParent()) {
             if (readEnvFile(dir.resolve(".env"), values)) break;
         }
+        readBundled(values);
         String url = firstNonBlank(System.getenv(URL_VAR), values.get(URL_VAR));
         String key = firstNonBlank(System.getenv(KEY_VAR), values.get(KEY_VAR));
         if (url == null || key == null) {
@@ -71,23 +73,36 @@ public record AppConfig(URI supabaseUrl, String publishableKey, Path dataDir) {
         return xdg != null ? Path.of(xdg, "bloxa") : Path.of(System.getProperty("user.home"), ".local", "share", "bloxa");
     }
 
+    /** Lowest priority: config baked into packaged builds (see desktop/build.gradle: bundleClientConfig). */
+    private static void readBundled(Map<String, String> into) {
+        try (var in = AppConfig.class.getResourceAsStream("/bloxa-client.env")) {
+            if (in != null) parseEnv(new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList(), into);
+        } catch (IOException ignored) {
+            // no bundled config
+        }
+    }
+
     private static boolean readEnvFile(Path file, Map<String, String> into) {
         if (!Files.isRegularFile(file)) return false;
         try {
-            for (String raw : Files.readAllLines(file, StandardCharsets.UTF_8)) {
-                String line = raw.strip();
-                if (line.isEmpty() || line.startsWith("#") || !line.contains("=")) continue;
-                int eq = line.indexOf('=');
-                String k = line.substring(0, eq).strip();
-                String v = line.substring(eq + 1).strip();
-                if (v.length() >= 2 && (v.startsWith("\"") && v.endsWith("\"") || v.startsWith("'") && v.endsWith("'"))) {
-                    v = v.substring(1, v.length() - 1);
-                }
-                into.putIfAbsent(k, v);
-            }
+            parseEnv(Files.readAllLines(file, StandardCharsets.UTF_8), into);
             return true;
         } catch (IOException e) {
             return false;
+        }
+    }
+
+    private static void parseEnv(java.util.List<String> lines, Map<String, String> into) {
+        for (String raw : lines) {
+            String line = raw.strip();
+            if (line.isEmpty() || line.startsWith("#") || !line.contains("=")) continue;
+            int eq = line.indexOf('=');
+            String k = line.substring(0, eq).strip();
+            String v = line.substring(eq + 1).strip();
+            if (v.length() >= 2 && (v.startsWith("\"") && v.endsWith("\"") || v.startsWith("'") && v.endsWith("'"))) {
+                v = v.substring(1, v.length() - 1);
+            }
+            into.putIfAbsent(k, v);
         }
     }
 

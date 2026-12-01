@@ -26,7 +26,22 @@ public final class AuthService implements SupabaseClient.TokenProvider {
     public static final Pattern USERNAME = Pattern.compile("^[A-Za-z0-9_]{3,20}$");
     private static final long REFRESH_SKEW_SECONDS = 60;
 
+    public static final int PASSWORD_MIN = 10;
+
     public enum SignUpOutcome { SIGNED_IN, CONFIRMATION_REQUIRED }
+
+    /**
+     * Client-side password policy (mirrors backend/supabase/config.toml and the C++ core). Empty when acceptable.
+     * The server remains the authority; this only gives instant feedback.
+     */
+    public static Optional<String> passwordProblem(String password) {
+        if (password == null || password.length() < PASSWORD_MIN) return Optional.of("Passwords need at least 10 characters.");
+        boolean lower = password.chars().anyMatch(Character::isLowerCase);
+        boolean upper = password.chars().anyMatch(Character::isUpperCase);
+        boolean digit = password.chars().anyMatch(Character::isDigit);
+        if (!lower || !upper || !digit) return Optional.of("Use upper- and lower-case letters and at least one number.");
+        return Optional.empty();
+    }
 
     private final SupabaseClient client;
     private final SessionStore store;
@@ -67,6 +82,7 @@ public final class AuthService implements SupabaseClient.TokenProvider {
 
     public SignUpOutcome signUp(String email, String password, String username, String displayName) {
         validateCredentials(email, password);
+        passwordProblem(password).ifPresent(p -> { throw new BloxaException("VALIDATION_FAILED", p); });
         if (!USERNAME.matcher(username).matches()) {
             throw new BloxaException("VALIDATION_FAILED", "Usernames are 3-20 letters, numbers or underscores.");
         }

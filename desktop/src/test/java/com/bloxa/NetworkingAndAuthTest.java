@@ -141,13 +141,13 @@ class NetworkingAndAuthTest {
         FakeTransport t = new FakeTransport().reply(200, "false");
         SupabaseClient client = new SupabaseClient(CONFIG, t);
         AuthService auth = new AuthService(client, new MemorySessionStore());
-        BloxaException e = assertThrows(BloxaException.class, () -> auth.signUp("a@b.co", "long-password-1", "Taken_Name", "X"));
+        BloxaException e = assertThrows(BloxaException.class, () -> auth.signUp("a@b.co", "Long-password-1", "Taken_Name", "X"));
         assertEquals("USERNAME_TAKEN", e.code());
 
         t.reply(200, "true").reply(200, "{\"id\":\"" + UUID.randomUUID() + "\",\"email\":\"a@b.co\"}");
-        assertEquals(AuthService.SignUpOutcome.CONFIRMATION_REQUIRED, auth.signUp("a@b.co", "long-password-1", "Fresh_Name", "Fresh"));
+        assertEquals(AuthService.SignUpOutcome.CONFIRMATION_REQUIRED, auth.signUp("a@b.co", "Long-password-1", "Fresh_Name", "Fresh"));
         String body = new String(t.requests.get(2).body());
-        assertEquals("{\"email\":\"a@b.co\",\"password\":\"long-password-1\",\"data\":{\"username\":\"Fresh_Name\",\"display_name\":\"Fresh\"}}", body);
+        assertEquals("{\"email\":\"a@b.co\",\"password\":\"Long-password-1\",\"data\":{\"username\":\"Fresh_Name\",\"display_name\":\"Fresh\"}}", body);
     }
 
     @Test
@@ -166,5 +166,16 @@ class NetworkingAndAuthTest {
         Auth.Session s = new Auth.Session("a", "bearer", 3600, now + 30, "r", null);
         assertTrue(s.expiresWithin(60));
         assertFalse(s.expiresWithin(10));
+    }
+
+    @Test
+    void passwordPolicyMatchesServerConfigAndCppCore() {
+        assertTrue(AuthService.passwordProblem("Short1").isPresent());
+        assertTrue(AuthService.passwordProblem("alllowercase123").isPresent());
+        assertTrue(AuthService.passwordProblem("NoDigitsHereAtAll").isPresent());
+        assertTrue(AuthService.passwordProblem("Long-password-1").isEmpty());
+        AuthService auth = new AuthService(new SupabaseClient(CONFIG, new FakeTransport()), new MemorySessionStore());
+        BloxaException e = assertThrows(BloxaException.class, () -> auth.signUp("a@b.co", "weakpassword", "Fresh_Name", "X"));
+        assertEquals("VALIDATION_FAILED", e.code());
     }
 }

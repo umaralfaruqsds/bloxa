@@ -1,0 +1,82 @@
+# BLOXA scene runtime (`bloxa-scene-v1`) — web player
+
+Games on BLOXA are **data, not code**. A creator writes a scene (JSON) and the BLOXA-owned player turns it into a
+playable 3D game. Nothing inside a package is executed, so non-developers can build games safely and moderators only
+review data.
+
+| Path | What |
+|---|---|
+| `web/play/` | The player (HTML + ES modules + vendored Three.js r170, MIT). Static files, no build step. |
+| `web/play/games/*.bloxa` | Packages the player can load (`play/?pkg=games/<name>.bloxa`). |
+| `games/<name>/` | Package sources: `manifest.json` + `scenes/*.json` (+ optional `textures/ audio/ models/`). |
+| `scripts/pack-game.mjs` | Validates a package folder and writes `dist/games/<name>.bloxa` (+ web copy), printing size and SHA-256 for `submit_game_version`. |
+
+```
+node scripts/pack-game.mjs games/operasi-pelabuhan
+cd web && python -m http.server 8080      # open http://localhost:8080/play/
+```
+
+The player can also open any local `.bloxa` file ("Buka .bloxa…"). It validates packages with the same rules as the
+server (`private.validate_manifest`): allowed paths only, no `scripts`, `max_players` = 1.
+
+## Scene format (v1)
+
+```jsonc
+{
+  "format": "bloxa-scene", "format_version": "1",
+  "name": "…", "genre": "fps", "description": "…",
+  "environment": {
+    "sky": { "zenith": "#hex", "horizon": "#hex", "ground": "#hex" },
+    "sun": { "direction": [x, y, z], "color": "#hex", "intensity": 3 },
+    "ambient": { "sky": "#hex", "ground": "#hex", "intensity": 0.9 },
+    "fog": { "color": "#hex", "density": 0.01 },
+    "bounds": [x0, z0, x1, z1]               // playable area, also the AI navigation grid
+  },
+  "blocks": [ { "pos": [x, y, z], "size": [w, h, d], "material": "concrete", "color": "#hex", "solid": true, "shadow": true } ],
+  "lights": [ { "pos": [x, y, z], "color": "#hex", "intensity": 10, "range": 12 } ],
+  "player": { "spawn": [x, y, z], "yaw": 0, "health": 100, "regen": { "delay": 5, "rate": 7 },
+              "move": { "walk": 4.3, "sprint": 6.8, "crouch": 2, "jump": 5.4 }, "loadout": ["weaponId", …] },
+  "weapons": { "id": { "name": "…", "mode": "auto|semi|bolt", "damage": 30, "headshot": 2.4, "rpm": 700,
+                        "magazine": 30, "reserve": 150, "reload": 2.3, "reload_empty": 2.9,
+                        "spread": { "hip": 3, "ads": 0.1, "move": 2.5 }, "recoil": { "vertical": 0.6, "horizontal": 0.3 },
+                        "range": 200, "falloff": { "start": 35, "end": 95, "min": 0.65 },
+                        "ads_fov": 50, "ads_time": 0.2, "scope": false, "pellets": 1,
+                        "model": "rifle|pistol|sniper", "sound": "rifle|smg|pistol|sniper" } },
+  "enemy_types": { "id": { "name": "…", "health": 100, "damage": 11, "rpm": 520, "burst": [3, 6], "spread": 2.6,
+                           "reaction": 0.6, "view": 70, "fov": 115, "walk": 1.6, "run": 3.6, "range": 20,
+                           "outfit": "#hex", "sound": "rifle", "glint": false } },
+  "enemies": [ { "type": "id", "pos": [x, y, z], "yaw": 0, "patrol": [[x, z], …], "static": false } ],
+  "pickups": [ { "kind": "health|ammo|weapon", "pos": [x, y, z], "amount": 50, "weapon": "id" } ],
+  "objective": { "type": "eliminate_all", "title": "…", "brief": "…" }
+}
+```
+
+* Units are metres, Y is up, `yaw` is in degrees clockwise from north (−Z).
+* Blocks are axis-aligned boxes. Materials: `asphalt concrete container roof metal wood sandbag brick dirt paint hazard
+  lamp glass water` (procedural textures with normal maps; `color` tints them).
+* Enemies with `y > 0.3` or `static: true` hold position (towers, rooftops); others patrol and path-find on the ground.
+* Limits: 5000 blocks, 200 enemies.
+
+## Engine features
+Hitscan ballistics with spread/bloom, recoil, damage fall-off and head/body/leg multipliers; ADS and scoped zoom with
+sway (Shift holds breath); reload/bolt timings; AABB collision with step-up stairs; enemy perception (view cone,
+line-of-sight, awareness build-up, hearing gunshots/sprinting), A* navigation, strafing, bursts, sniper glint; real
+cover (enemy bullets are raycast too); decals, particles, tracers, muzzle flashes; spatial synthesised audio with
+echo; directional damage indicators; keyboard/mouse with pointer lock and full touch controls (tablets/phones);
+quality presets.
+
+## In the apps
+* **Desktop**: Play (game details / library) downloads the approved package (RLS + SHA-256 check), serves the bundled
+  player on a loopback-only port with a per-run secret path (`features/play/GamePlayer`) and opens the browser
+  (JavaFX WebView has no WebGL).
+* **Android**: Play asks the C++ core for a 10-minute signed URL (`games.package_url`), then `PlayerActivity` runs the
+  player from `assets/play` in a full-screen WebView on a private origin; only the package is fetched from the network.
+* Both record a play (`record_play`). The player files are copied from `web/play` at build time (Gradle).
+
+## Publishing a game
+Since migration 0012 every account can create games (limit 100, no developer application). Desktop → Developer →
+New game → upload the `.bloxa` → a moderator approves it in Admin → it appears in Discover on both apps.
+
+## Not yet
+Multiplayer (V2 is single-player by contract), custom textures/models/audio from the package (paths are validated
+but the player uses its built-in presets).

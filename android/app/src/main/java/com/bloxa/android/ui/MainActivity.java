@@ -1,17 +1,21 @@
 package com.bloxa.android.ui;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.Insets;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
-import android.widget.CheckBox;
-import android.widget.EditText;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.RatingBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -19,500 +23,589 @@ import com.bloxa.android.BloxaApplication;
 import com.bloxa.android.NativeBridge;
 import com.bloxa.android.R;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.UUID;
-
-import static com.bloxa.android.NativeBridge.args;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.function.Consumer;
 
 /**
- * Single-activity native UI. Every action is a C++ operation via NativeBridge; this class only renders the
- * returned JSON (shapes defined in shared/contracts) and forwards user input.
+ * Single-activity shell: edge-to-edge insets, top bar, bottom navigation, back stack, transitions and toasts.
+ * Every operation is a C++ call through {@link NativeBridge}; screen classes only render the returned JSON
+ * (shapes defined in shared/contracts) and forward input.
  */
 public final class MainActivity extends Activity {
+    enum Tab { HOME, DISCOVER, AVATAR, STORE, ME }
+
+    /** One page in the back stack. {@code key} identifies it for state restore (e.g. "game:<id>"). */
+    static final class Page {
+        final String key;
+        final Tab tab;
+        final Runnable build;
+        Page(String key, Tab tab, Runnable build) { this.key = key; this.tab = tab; this.build = build; }
+    }
+
+    private FrameLayout root;
+    private LinearLayout frame;
+    private LinearLayout topBar;
     private FrameLayout content;
-    private LinearLayout nav;
+    private LinearLayout bottomNav;
+    private TextView titleView;
     private TextView credits;
-    private final Deque<Runnable> back = new ArrayDeque<>();
-    private Runnable current;
+    private TextView badge;
+    private final Map<Tab, LinearLayout> tabViews = new EnumMap<>(Tab.class);
+    private final Deque<Page> stack = new ArrayDeque<>();
+    private Page current;
+    private Tab tab = Tab.HOME;
+    private boolean signedIn;
+    private boolean keyboardVisible;
+    private int barsBottom;
+    private String pendingRestoreKey;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable poll = new Runnable() {
+        @Override public void run() {
+            if (signedIn) refreshBadge();
+            handler.postDelayed(this, 30_000);
+        }
+    };
+
+    AuthScreens auth;
+    PlayScreens play;
+    StyleScreens style;
+    SocialScreens social;
+    AccountScreens account;
 
     // ------------------------------------------------------------------ lifecycle
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        edgeToEdge();
         String err = BloxaApplication.initError();
         if (err != null) {
-            setContentView(Ui.stateMessage(this, "BLOXA can't start", err, null));
+            setContentView(Ui.stateMessage(this, R.drawable.ic_bx_info, "BLOXA can't start", err, null));
             return;
         }
-        LinearLayout root = Ui.column(this, 0);
-        root.setBackgroundColor(Ui.BG);
-        LinearLayout top = Ui.row(this, 8);
-        int p = Ui.dp(this, 16);
-        top.setPadding(p, p, p, Ui.dp(this, 8));
-        TextView brand = Ui.text(this, "BLOXA", 22, true, Ui.ACCENT);
-        View spacer = new View(this);
-        credits = Ui.text(this, "", 15, true, Ui.GOLD);
-        top.addView(brand);
-        top.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1));
-        top.addView(credits);
-        content = new FrameLayout(this);
-        nav = Ui.row(this, 0);
-        nav.setBackgroundColor(Ui.SURFACE);
-        root.addView(top);
-        root.addView(content, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
-        root.addView(nav, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 60)));
-        setContentView(root);
-
-        show(Ui.loading(this));
+        auth = new AuthScreens(this);
+        play = new PlayScreens(this);
+        style = new StyleScreens(this);
+        social = new SocialScreens(this);
+        account = new AccountScreens(this);
+        buildFrame();
+        if (state != null) {
+            pendingRestoreKey = state.getString("page");
+            String t = state.getString("tab");
+            if (t != null) tab = Tab.valueOf(t);
+        }
+        content.addView(splash());
         NativeBridge.<Boolean>call("auth.restore", null, new NativeBridge.Callback<>() {
-            public void ok(Boolean signedIn) { if (Boolean.TRUE.equals(signedIn)) signedIn(); else login(false); }
-            public void error(NativeBridge.BloxaError e) { login(false); }
+            public void ok(Boolean ok) { if (Boolean.TRUE.equals(ok)) onSignedIn(); else auth.welcome(); }
+            public void error(NativeBridge.BloxaError e) { auth.welcome(); }
         });
     }
 
     @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        if (current != null) out.putString("page", current.key);
+        out.putString("tab", tab.name());
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        handler.removeCallbacks(poll);
+        handler.post(poll);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        handler.removeCallbacks(poll);
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        if (current != null) current.build.run(); // re-layout grids for the new width
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (!back.isEmpty()) { current = back.pop(); current.run(); }
-        else super.onBackPressed();
+        if (dismissOverlay()) return;
+        if (!signedIn && bareBack != null) { bareBack.run(); return; }
+        if (!stack.isEmpty()) {
+            current = stack.pop();
+            tab = current.tab;
+            paintTabs();
+            current.build.run();
+        } else if (signedIn && tab != Tab.HOME) {
+            goTab(Tab.HOME);
+        } else {
+            super.onBackPressed();
+        }
     }
 
-    // ------------------------------------------------------------------ navigation helpers
-    private void show(View v) {
+    // ------------------------------------------------------------------ frame
+
+    private void edgeToEdge() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+    }
+
+    private void buildFrame() {
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Ui.BG);
+        frame = Ui.column(this, 0);
+
+        topBar = Ui.row(this, 4);
+        topBar.setBackgroundColor(Ui.BG);
+        titleView = Ui.oneLine(Ui.text(this, "BLOXA", Ui.Type.H2, Ui.TEXT));
+        credits = Ui.text(this, "", Ui.Type.SMALL, Ui.CYAN);
+        credits.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        credits.setGravity(Gravity.CENTER_VERTICAL);
+        credits.setMinHeight(Ui.dp(this, 36));
+        credits.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 12), 0);
+        credits.setBackground(Ui.pressable(this, Ui.CYAN_SOFT, 0, 18));
+        credits.setCompoundDrawablePadding(Ui.dp(this, 6));
+        android.graphics.drawable.Drawable coin = getDrawable(R.drawable.ic_bx_coin).mutate();
+        coin.setTint(Ui.CYAN);
+        coin.setBounds(0, 0, Ui.dp(this, 16), Ui.dp(this, 16));
+        credits.setCompoundDrawables(coin, null, null, null);
+        credits.setOnClickListener(v -> goTab(Tab.STORE));
+        credits.setContentDescription("Credits — open the Marketplace");
+        badge = Ui.text(this, "", Ui.Type.SMALL, Color.WHITE);
+        badge.setTextSize(10);
+        badge.setGravity(Gravity.CENTER);
+        badge.setBackground(Ui.rounded(this, Ui.ACCENT, 0, 10));
+        badge.setMinWidth(Ui.dp(this, 18));
+        badge.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
+        badge.setVisibility(View.GONE);
+
+        content = new FrameLayout(this);
+        bottomNav = Ui.row(this, 0);
+        bottomNav.setBackground(Ui.rounded(this, Ui.BG_RAISED, 0, 0));
+        bottomNav.setElevation(Ui.dp(this, 8));
+        addTab(Tab.HOME, "Home", R.drawable.ic_bx_home);
+        addTab(Tab.DISCOVER, "Discover", R.drawable.ic_bx_discover);
+        addTab(Tab.AVATAR, "Avatar", R.drawable.ic_bx_avatar);
+        addTab(Tab.STORE, "Store", R.drawable.ic_bx_store);
+        addTab(Tab.ME, "Me", R.drawable.ic_bx_profile);
+
+        frame.addView(topBar, Ui.matchWidth());
+        frame.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        frame.addView(bottomNav, Ui.matchWidth());
+        root.addView(frame);
+        setContentView(root);
+        root.setOnApplyWindowInsetsListener((v, insets) -> { applyInsets(insets); return insets; });
+        showChrome(false);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applyInsets(WindowInsets insets) {
+        int top, bottom, left, right, ime;
+        if (Build.VERSION.SDK_INT >= 30) {
+            Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            Insets kb = insets.getInsets(WindowInsets.Type.ime());
+            top = bars.top; bottom = bars.bottom; left = bars.left; right = bars.right; ime = kb.bottom;
+        } else {
+            top = insets.getSystemWindowInsetTop();
+            left = insets.getSystemWindowInsetLeft();
+            right = insets.getSystemWindowInsetRight();
+            int sys = insets.getSystemWindowInsetBottom();
+            bottom = insets.getStableInsetBottom();
+            ime = sys > bottom + Ui.dp(this, 80) ? sys : 0;
+        }
+        barsBottom = bottom;
+        keyboardVisible = ime > 0;
+        frame.setPadding(left, 0, right, 0);
+        topBar.setPadding(Ui.dp(this, 8), top + Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6));
+        bottomNav.setPadding(0, Ui.dp(this, 4), 0, bottom + Ui.dp(this, 4));
+        boolean navShown = signedIn && !keyboardVisible;
+        bottomNav.setVisibility(navShown ? View.VISIBLE : View.GONE);
+        content.setPadding(0, 0, 0, keyboardVisible ? ime : (navShown ? 0 : bottom));
+    }
+
+    private void showChrome(boolean on) {
+        topBar.setVisibility(on ? View.VISIBLE : View.GONE);
+        bottomNav.setVisibility(on && !keyboardVisible ? View.VISIBLE : View.GONE);
+        root.requestApplyInsets();
+    }
+
+    private View splash() {
+        LinearLayout l = Ui.column(this, 20);
+        l.setGravity(Gravity.CENTER);
+        ImageView mark = new ImageView(this);
+        mark.setImageResource(R.drawable.ic_bloxa_mark);
+        l.addView(mark, new LinearLayout.LayoutParams(Ui.dp(this, 72), Ui.dp(this, 72)));
+        l.addView(Ui.text(this, "BLOXA", Ui.Type.H1, Ui.TEXT));
+        l.addView(Ui.loading(this));
+        return l;
+    }
+
+    private void addTab(Tab t, String label, int icon) {
+        LinearLayout tabView = Ui.column(this, 2);
+        tabView.setGravity(Gravity.CENTER);
+        tabView.setMinimumHeight(Ui.dp(this, 56));
+        FrameLayout pill = new FrameLayout(this);
+        ImageView iv = Ui.icon(this, icon, 22, Ui.SUBTLE);
+        pill.addView(iv, new FrameLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22), Gravity.CENTER));
+        tabView.addView(pill, new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 30)));
+        TextView tv = Ui.text(this, label, Ui.Type.SMALL, Ui.SUBTLE);
+        tv.setTextSize(11);
+        tabView.addView(tv);
+        tabView.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(Ui.soft(Ui.TEXT, 0.10f)), null, null));
+        tabView.setContentDescription(label);
+        tabView.setOnClickListener(v -> {
+            if (tab == t && stack.isEmpty()) return;
+            goTab(t);
+        });
+        tabViews.put(t, tabView);
+        bottomNav.addView(tabView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+    }
+
+    private void paintTabs() {
+        for (Map.Entry<Tab, LinearLayout> e : tabViews.entrySet()) {
+            boolean on = e.getKey() == tab;
+            FrameLayout pill = (FrameLayout) e.getValue().getChildAt(0);
+            pill.setBackground(on ? Ui.rounded(this, Ui.ACCENT_SOFT, 0, 15) : null);
+            ((ImageView) pill.getChildAt(0)).setImageTintList(android.content.res.ColorStateList.valueOf(on ? Ui.ACCENT_HOVER : Ui.SUBTLE));
+            ((TextView) e.getValue().getChildAt(1)).setTextColor(on ? Ui.TEXT : Ui.SUBTLE);
+            e.getValue().setSelected(on);
+        }
+    }
+
+    // ------------------------------------------------------------------ navigation API (used by screen classes)
+
+    void goTab(Tab t) {
+        stack.clear();
+        tab = t;
+        paintTabs();
+        switch (t) {
+            case HOME: show(new Page("home", t, play::home)); break;
+            case DISCOVER: show(new Page("discover", t, () -> play.discover(null, null))); break;
+            case AVATAR: show(new Page("avatar", t, style::avatar)); break;
+            case STORE: show(new Page("store", t, style::store)); break;
+            case ME: show(new Page("me", t, account::me)); break;
+        }
+    }
+
+    /** Opens a page on top of the current one (back returns). */
+    void push(String key, Runnable build) {
+        if (current != null) stack.push(current);
+        show(new Page(key, tab, build));
+    }
+
+    private void show(Page p) {
+        current = p;
+        hideKeyboard();
+        p.build.run();
+    }
+
+    boolean isRoot() { return stack.isEmpty(); }
+
+    void openGame(String id) { push("game:" + id, () -> play.game(id)); }
+    void openProfile(String id) { push("profile:" + id, () -> social.profile(id)); }
+    void openDiscover(String query, Integer categoryId) {
+        stack.clear();
+        tab = Tab.DISCOVER;
+        paintTabs();
+        show(new Page("discover", Tab.DISCOVER, () -> play.discover(query, categoryId)));
+    }
+
+    /** Replaces the visible page content; {@code title} goes in the top bar (with a back arrow on pushed pages). */
+    void setPage(String title, View body) {
+        paintTopBar(title);
         content.removeAllViews();
-        content.addView(v);
+        content.addView(body, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (!Ui.reducedMotion(this)) {
+            body.setAlpha(0f);
+            body.setTranslationY(Ui.dp(this, 8));
+            body.animate().alpha(1f).translationY(0).setDuration(180).start();
+        }
     }
 
-    private void go(Runnable screen, boolean push) {
-        if (push && current != null) back.push(current);
-        if (!push) back.clear();
-        current = screen;
-        screen.run();
-    }
-
-    private ScrollView page(String title, View... children) {
-        LinearLayout col = Ui.column(this, 14);
+    /** Standard scrolling page: padded column of children. */
+    ScrollView scroll(View... children) {
+        LinearLayout col = Ui.column(this, 16);
         int p = Ui.dp(this, 16);
-        col.setPadding(p, Ui.dp(this, 4), p, p);
-        col.addView(Ui.h1(this, title));
-        for (View c : children) col.addView(c);
+        col.setPadding(p, Ui.dp(this, 8), p, Ui.dp(this, 24));
+        for (View c : children) col.addView(c, Ui.matchWidth());
         ScrollView sv = new ScrollView(this);
+        sv.setFillViewport(true);
+        sv.setClipToPadding(false);
         sv.addView(col);
         return sv;
     }
 
-    private <T> void load(String op, JSONObject a, String title, java.util.function.Function<T, View> render) {
-        show(page(title, Ui.loading(this)));
-        NativeBridge.<T>call(op, a, new NativeBridge.Callback<>() {
-            public void ok(T data) { show(page(title, render.apply(data))); }
-            public void error(NativeBridge.BloxaError e) { show(page(title, Ui.error(MainActivity.this, e, () -> load(op, a, title, render)))); }
-        });
+    private void paintTopBar(String title) {
+        topBar.removeAllViews();
+        if (isRoot()) {
+            ImageView mark = new ImageView(this);
+            mark.setImageResource(R.drawable.ic_bloxa_mark);
+            mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28));
+            lp.setMarginStart(Ui.dp(this, 8));
+            topBar.addView(mark, lp);
+        } else {
+            topBar.addView(Ui.iconButton(this, R.drawable.ic_bx_arrow_left, "Back", Ui.TEXT, v -> onBackPressed()));
+        }
+        titleView.setText(title);
+        titleView.setPadding(Ui.dp(this, 8), 0, 0, 0);
+        topBar.addView(titleView, Ui.weight(1));
+        detach(credits);
+        detach(badge);
+        topBar.addView(credits);
+        FrameLayout bell = new FrameLayout(this);
+        bell.addView(Ui.iconButton(this, R.drawable.ic_bx_bell, "Notifications", Ui.MUTED,
+                v -> push("notifications", social::notifications)));
+        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 18), Gravity.TOP | Gravity.END);
+        blp.setMargins(0, Ui.dp(this, 6), Ui.dp(this, 6), 0);
+        bell.addView(badge, blp);
+        topBar.addView(bell);
     }
 
-    private <T> void act(String op, JSONObject a, String okMessage, Runnable then) {
-        NativeBridge.<T>call(op, a, new NativeBridge.Callback<>() {
-            public void ok(T data) { if (okMessage != null) Ui.toast(MainActivity.this, okMessage); if (then != null) then.run(); }
-            public void error(NativeBridge.BloxaError e) { Ui.toast(MainActivity.this, e.getMessage()); }
-        });
+    private static void detach(View v) {
+        if (v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
     }
 
-    private void navBar() {
-        nav.removeAllViews();
-        addTab("Home", R.drawable.ic_bx_home, this::home);
-        addTab("Avatar", R.drawable.ic_bx_avatar, this::avatar);
-        addTab("Store", R.drawable.ic_bx_store, this::store);
-        addTab("Friends", R.drawable.ic_bx_friends, this::friends);
-        addTab("Me", R.drawable.ic_bx_profile, this::me);
+    /** Full-screen page without the app chrome (welcome / sign-in flows). */
+    private Runnable bareBack;
+
+    void setBarePage(View body) { setBarePage(body, null); }
+
+    /** @param back what system Back does on this page (null = leave the app) */
+    void setBarePage(View body, Runnable back) {
+        bareBack = back;
+        showChrome(false);
+        content.removeAllViews();
+        content.addView(body);
+        if (!Ui.reducedMotion(this)) {
+            body.setAlpha(0f);
+            body.animate().alpha(1f).setDuration(200).start();
+        }
     }
 
-    private void addTab(String label, int icon, Runnable screen) {
-        LinearLayout tab = Ui.column(this, 2);
-        tab.setGravity(Gravity.CENTER);
-        ImageView iv = new ImageView(this);
-        iv.setImageResource(icon);
-        iv.setColorFilter(Ui.MUTED);
-        tab.addView(iv, new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
-        tab.addView(Ui.text(this, label, 11, false, Ui.MUTED));
-        tab.setOnClickListener(v -> go(screen, false));
-        nav.addView(tab, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1));
+    // ------------------------------------------------------------------ session
+
+    void onSignedIn() {
+        signedIn = true;
+        showChrome(true);
+        refreshCredits();
+        refreshBadge();
+        String restore = pendingRestoreKey;
+        pendingRestoreKey = null;
+        goTab(tab);
+        if (restore != null && restore.startsWith("game:")) openGame(restore.substring(5));
+        else if (restore != null && restore.startsWith("profile:")) openProfile(restore.substring(8));
+        else if (restore != null && !restore.equals(current.key)) account.openByKey(restore);
     }
 
-    private void refreshCredits() {
+    void signOut() {
+        call("auth.sign_out", null, d -> {
+            signedIn = false;
+            stack.clear();
+            current = null;
+            tab = Tab.HOME;
+            auth.signIn(null);
+        }, e -> toast(e.getMessage(), true));
+    }
+
+    void refreshCredits() {
         NativeBridge.<JSONObject>call("account.get", null, new NativeBridge.Callback<>() {
             public void ok(JSONObject d) {
                 JSONObject v = d.optJSONObject("value");
-                if (v != null) credits.setText(String.format("%,d credits", v.optJSONObject("wallet").optInt("balance")));
+                if (v != null && v.optJSONObject("wallet") != null) {
+                    credits.setText(String.format(java.util.Locale.getDefault(), "%,d", v.optJSONObject("wallet").optInt("balance")));
+                }
             }
             public void error(NativeBridge.BloxaError e) { }
         });
     }
 
-    // ------------------------------------------------------------------ auth
-    private void login(boolean signUp) {
-        nav.removeAllViews();
-        credits.setText("");
-        EditText username = Ui.input(this, "Username (3-20 letters, numbers, _)", false);
-        EditText display = Ui.input(this, "Display name", false);
-        EditText email = Ui.input(this, "Email", false);
-        EditText password = Ui.input(this, signUp ? "Password (10+ characters)" : "Password", true);
-        TextView msg = Ui.muted(this, "");
-        Button submit = Ui.button(this, signUp ? "Create account" : "Sign in", true, null);
-        submit.setOnClickListener(v -> {
-            submit.setEnabled(false);
-            JSONObject a = signUp
-                    ? args("email", email.getText().toString(), "password", password.getText().toString(),
-                           "username", username.getText().toString().trim(), "display_name", display.getText().toString())
-                    : args("email", email.getText().toString(), "password", password.getText().toString());
-            NativeBridge.<Object>call(signUp ? "auth.sign_up" : "auth.sign_in", a, new NativeBridge.Callback<>() {
-                public void ok(Object r) {
-                    submit.setEnabled(true);
-                    if (signUp && "confirmation_required".equals(r)) { msg.setTextColor(Ui.ACCENT); msg.setText("Check your email to confirm, then sign in."); }
-                    else signedIn();
-                }
-                public void error(NativeBridge.BloxaError e) { submit.setEnabled(true); msg.setTextColor(Ui.DANGER); msg.setText(e.getMessage()); }
-            });
-        });
-        Button toggle = Ui.button(this, signUp ? "I already have an account" : "Create a new account", false, v -> login(!signUp));
-        LinearLayout card = Ui.card(this);
-        card.addView(Ui.h2(this, signUp ? "Create your account" : "Welcome back"));
-        if (signUp) { card.addView(username); card.addView(display); }
-        card.addView(email);
-        card.addView(password);
-        card.addView(submit);
-        card.addView(msg);
-        card.addView(toggle);
-        card.addView(Ui.muted(this, "One account for BLOXA on Android and Desktop. Never share personal information."));
-        show(page("BLOXA", Ui.muted(this, "Build, play and share games."), card));
-    }
-
-    private void signedIn() {
-        navBar();
-        refreshCredits();
-        go(this::home, false);
-    }
-
-    // ------------------------------------------------------------------ home / games
-    private void home() {
-        EditText search = Ui.input(this, "Search games", false);
-        Button go = Ui.button(this, "Search", false, null);
-        LinearLayout results = Ui.column(this, 10);
-        LinearLayout bar = Ui.row(this, 8);
-        bar.addView(search, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        bar.addView(go);
-        show(page("Discover", bar, results));
-        Runnable feed = () -> {
-            results.removeAllViews();
-            results.addView(Ui.loading(this));
-            String q = search.getText().toString().trim();
-            NativeBridge.<JSONObject>call(q.isEmpty() ? "games.home" : "games.discover", q.isEmpty() ? null : args("search", q),
-                    new NativeBridge.Callback<>() {
-                        public void ok(JSONObject d) {
-                            results.removeAllViews();
-                            if (d.optBoolean("from_cache")) results.addView(Ui.muted(MainActivity.this, "Offline — showing saved games"));
-                            JSONArray games = d.has("value") ? d.optJSONArray("value") : d.optJSONArray("items");
-                            if (games == null || games.length() == 0) results.addView(Ui.stateMessage(MainActivity.this, "No games found", "Published games will appear here.", null));
-                            for (int i = 0; games != null && i < games.length(); i++) results.addView(gameRow(games.optJSONObject(i)));
-                        }
-                        public void error(NativeBridge.BloxaError e) { results.removeAllViews(); results.addView(Ui.error(MainActivity.this, e, null)); }
-                    });
-        };
-        go.setOnClickListener(v -> feed.run());
-        feed.run();
-    }
-
-    private View gameRow(JSONObject g) {
-        LinearLayout card = Ui.card(this);
-        card.addView(Ui.h2(this, g.optString("title")));
-        JSONObject dev = g.optJSONObject("developer");
-        if (dev != null) card.addView(Ui.muted(this, "by " + dev.optString("display_name")));
-        String rating = g.isNull("rating_avg") ? "no ratings" : g.optString("rating_avg") + " ★";
-        card.addView(Ui.muted(this, g.optLong("play_count") + " plays · " + g.optInt("favorite_count") + " favorites · " + rating));
-        card.setOnClickListener(v -> go(() -> game(g.optString("id")), true));
-        return card;
-    }
-
-    private void game(String id) {
-        this.<JSONObject>load("games.get", args("id", id), "Game", d -> {
-            JSONObject g = d.optJSONObject("game");
-            boolean[] fav = {d.optBoolean("favorite")};
-            LinearLayout col = Ui.column(this, 12);
-            col.addView(Ui.h1(this, g.optString("title")));
-            col.addView(Ui.body(this, g.optString("description").isEmpty() ? "No description yet." : g.optString("description")));
-            Button play = Ui.button(this, "Play — runtime arrives in V2.1", true, null);
-            play.setEnabled(false);
-            Button favorite = Ui.button(this, fav[0] ? "Favorited" : "Favorite", false, null);
-            favorite.setOnClickListener(v -> act("games.favorite", args("game_id", id, "favorite", !fav[0]), null, () -> {
-                fav[0] = !fav[0];
-                favorite.setText(fav[0] ? "Favorited" : "Favorite");
-            }));
-            Button report = Ui.button(this, "Report game", false, v -> report("report.game", "game_id", id));
-            RatingBar stars = new RatingBar(this);
-            stars.setNumStars(5);
-            stars.setStepSize(1);
-            stars.setRating(5);
-            EditText review = Ui.input(this, "Write a kind review", false);
-            Button post = Ui.button(this, "Post review", true, v -> act("games.review",
-                    args("game_id", id, "rating", (int) stars.getRating(), "body", review.getText().toString()), "Review saved", () -> game(id)));
-            col.addView(play);
-            col.addView(favorite);
-            col.addView(Ui.h2(this, "Reviews"));
-            LinearLayout reviews = Ui.column(this, 8);
-            col.addView(stars);
-            col.addView(review);
-            col.addView(post);
-            col.addView(reviews);
-            col.addView(report);
-            NativeBridge.<JSONArray>call("games.reviews", args("game_id", id), new NativeBridge.Callback<>() {
-                public void ok(JSONArray list) {
-                    if (list.length() == 0) reviews.addView(Ui.muted(MainActivity.this, "No reviews yet."));
-                    for (int i = 0; i < list.length(); i++) {
-                        JSONObject r = list.optJSONObject(i);
-                        JSONObject author = r.optJSONObject("author");
-                        LinearLayout c = Ui.card(MainActivity.this);
-                        c.addView(Ui.text(MainActivity.this, (author != null ? author.optString("display_name") : "Player") + "  " + stars(r.optInt("rating")), 14, true, Ui.TEXT));
-                        c.addView(Ui.body(MainActivity.this, r.optString("body")));
-                        reviews.addView(c);
-                    }
-                }
-                public void error(NativeBridge.BloxaError e) { reviews.addView(Ui.muted(MainActivity.this, e.getMessage())); }
-            });
-            return col;
-        });
-    }
-
-    private void report(String op, String key, String id) {
-        String[] reasons = {"harassment", "inappropriate_content", "cheating", "scam", "impersonation", "personal_information", "other"};
-        new AlertDialog.Builder(this).setTitle("Report to moderators").setItems(reasons,
-                (d, which) -> act(op, args(key, id, "reason", reasons[which], "details", ""), "Thanks — moderators will review it.", null)).show();
-    }
-
-    // ------------------------------------------------------------------ avatar
-    private void avatar() {
-        show(page("Avatar", Ui.loading(this)));
-        NativeBridge.<JSONObject>call("avatar.inventory", null, new NativeBridge.Callback<>() {
-            public void ok(JSONObject inv) {
-                AvatarView preview = new AvatarView(MainActivity.this);
-                renderMine(preview);
-                LinearLayout items = Ui.column(MainActivity.this, 8);
-                JSONArray list = inv.optJSONArray("value");
-                for (int i = 0; list != null && i < list.length(); i++) {
-                    JSONObject item = list.optJSONObject(i).optJSONObject("item");
-                    LinearLayout row = Ui.row(MainActivity.this, 10);
-                    row.setBackground(Ui.rounded(MainActivity.this, Ui.SURFACE, Ui.BORDER, 10));
-                    int p = Ui.dp(MainActivity.this, 10);
-                    row.setPadding(p, p, p, p);
-                    TextView name = Ui.body(MainActivity.this, item.optString("name") + "  ·  " + item.optString("slot"));
-                    row.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-                    row.addView(Ui.button(MainActivity.this, "Wear", true, v -> act("avatar.equip", args("item_id", item.optString("id")), null, () -> renderMine(preview))));
-                    items.addView(row);
-                }
-                LinearLayout previewBox = Ui.card(MainActivity.this);
-                previewBox.setGravity(Gravity.CENTER_HORIZONTAL);
-                previewBox.addView(preview, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, Ui.dp(MainActivity.this, 260)));
-                previewBox.addView(Ui.muted(MainActivity.this, "Looks the same on Desktop."));
-                show(page("Avatar", previewBox, Ui.h2(MainActivity.this, "Your items"), items));
+    void refreshBadge() {
+        NativeBridge.<JSONObject>call("notifications.list", null, new NativeBridge.Callback<>() {
+            public void ok(JSONObject d) {
+                org.json.JSONArray list = d.optJSONArray("value");
+                int n = 0;
+                for (int i = 0; list != null && i < list.length(); i++) if (list.optJSONObject(i).isNull("read_at")) n++;
+                badge.setText(n > 9 ? "9+" : String.valueOf(n));
+                badge.setVisibility(n > 0 ? View.VISIBLE : View.GONE);
             }
-            public void error(NativeBridge.BloxaError e) { show(page("Avatar", Ui.error(MainActivity.this, e, MainActivity.this::avatar))); }
+            public void error(NativeBridge.BloxaError e) { }
         });
     }
 
-    private void renderMine(AvatarView view) {
-        NativeBridge.<JSONObject>call("avatar.render", null, new NativeBridge.Callback<>() {
-            public void ok(JSONObject r) { view.setRender(r); }
-            public void error(NativeBridge.BloxaError e) { Ui.toast(MainActivity.this, e.getMessage()); }
+    // ------------------------------------------------------------------ async helpers
+
+    <T> void call(String op, JSONObject args, Consumer<T> ok, Consumer<NativeBridge.BloxaError> err) {
+        NativeBridge.<T>call(op, args, new NativeBridge.Callback<>() {
+            public void ok(T data) { if (!isFinishing()) ok.accept(data); }
+            public void error(NativeBridge.BloxaError e) { if (!isFinishing()) err.accept(e); }
         });
     }
 
-    // ------------------------------------------------------------------ store
-    private void store() {
-        this.<JSONObject>load("store.items", null, "Marketplace", d -> {
-            LinearLayout col = Ui.column(this, 10);
-            col.addView(Ui.muted(this, "Spend credits you earn by playing. No real money, ever."));
-            col.addView(Ui.button(this, "Claim daily reward", true, v -> act("store.daily_reward", null, "Daily reward claimed!", this::refreshCredits)));
-            JSONArray items = d.optJSONArray("value");
-            for (int i = 0; items != null && i < items.length(); i++) {
-                JSONObject m = items.optJSONObject(i);
-                JSONObject item = m.optJSONObject("item");
-                String intent = UUID.randomUUID().toString(); // one idempotency key per purchase intent
-                LinearLayout card = Ui.card(this);
-                card.addView(Ui.h2(this, item.optString("name")));
-                card.addView(Ui.muted(this, item.optString("rarity") + " · " + item.optString("slot")));
-                card.addView(Ui.button(this, String.format("Buy for %,d credits", m.optInt("price_credits")), true, v ->
-                        new AlertDialog.Builder(this).setMessage("Buy " + item.optString("name") + "?")
-                                .setPositiveButton("Buy", (dlg, w) -> act("store.purchase",
-                                        args("marketplace_item_id", m.optString("id"), "idempotency_key", intent), "Purchased!", this::refreshCredits))
-                                .setNegativeButton("Cancel", null).show()));
-                col.addView(card);
+    /** Loads data for a page: shows loading, then {@code render}'s result, or an error with retry. */
+    <T> void load(String title, String op, JSONObject args, java.util.function.Function<T, View> render) {
+        setPage(title, scroll(Ui.loading(this)));
+        final Page requestedFor = current;
+        call(op, args, (T d) -> { if (current == requestedFor) setPage(title, render.apply(d)); },
+                e -> { if (current == requestedFor) setPage(title, scroll(Ui.error(this, e, () -> load(title, op, args, render)))); });
+    }
+
+    /** Runs an action; {@code busy} is disabled while it runs. */
+    <T> void act(View busy, String op, JSONObject args, String okMessage, Consumer<T> then) {
+        if (busy != null) busy.setEnabled(false);
+        call(op, args, (T d) -> {
+            if (busy != null) busy.setEnabled(true);
+            if (okMessage != null) toast(okMessage, false);
+            if (then != null) then.accept(d);
+        }, e -> {
+            if (busy != null) busy.setEnabled(true);
+            toast(e.getMessage(), true);
+        });
+    }
+
+    void hideKeyboard() {
+        View f = getCurrentFocus();
+        if (f != null) ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(f.getWindowToken(), 0);
+    }
+
+    // ------------------------------------------------------------------ toast & overlays
+
+    private View toastView;
+
+    void toast(String message, boolean error) {
+        if (root == null) return;
+        if (toastView != null) root.removeView(toastView);
+        LinearLayout box = Ui.row(this, 10);
+        box.setBackground(Ui.rounded(this, Ui.SURFACE_3, error ? Ui.soft(Ui.DANGER, 0.6f) : Ui.BORDER_STRONG, 14));
+        int p = Ui.dp(this, 14);
+        box.setPadding(p, p, p + 4, p);
+        box.setElevation(Ui.dp(this, 10));
+        box.addView(Ui.icon(this, error ? R.drawable.ic_bx_info : R.drawable.ic_bx_check, 18, error ? Ui.DANGER : Ui.SUCCESS));
+        TextView t = Ui.body(this, message);
+        box.addView(t, Ui.weight(1));
+        box.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        int navH = bottomNav.getVisibility() == View.VISIBLE ? bottomNav.getHeight() : barsBottom;
+        lp.setMargins(Ui.dp(this, 16), 0, Ui.dp(this, 16), navH + Ui.dp(this, 12));
+        root.addView(box, lp);
+        toastView = box;
+        if (!Ui.reducedMotion(this)) {
+            box.setAlpha(0f);
+            box.setTranslationY(Ui.dp(this, 12));
+            box.animate().alpha(1f).translationY(0).setDuration(180).start();
+        }
+        handler.postDelayed(() -> {
+            if (toastView == box) {
+                box.animate().alpha(0f).setDuration(Ui.reducedMotion(this) ? 0 : 200).withEndAction(() -> root.removeView(box)).start();
+                toastView = null;
             }
-            return col;
-        });
+        }, error ? 5000 : 3000);
     }
 
-    // ------------------------------------------------------------------ friends
-    private void friends() {
-        this.<JSONObject>load("friends.list", null, "Friends", d -> {
-            LinearLayout col = Ui.column(this, 10);
-            EditText name = Ui.input(this, "Add a friend by username", false);
-            col.addView(name);
-            col.addView(Ui.button(this, "Send request", true, v -> act("friends.request", args("username", name.getText().toString().trim()), "Request sent", this::friends)));
-            JSONArray list = d.optJSONArray("value");
-            if (list == null || list.length() == 0) col.addView(Ui.stateMessage(this, "No friends yet", "Send a request using a player's exact username.", null));
-            for (int i = 0; list != null && i < list.length(); i++) {
-                JSONObject f = list.optJSONObject(i);
-                JSONObject u = f.optJSONObject("user");
-                LinearLayout card = Ui.card(this);
-                card.addView(Ui.h2(this, u.optString("display_name")));
-                card.addView(Ui.muted(this, "@" + u.optString("username") + " · " + f.optString("direction")));
-                LinearLayout actions = Ui.row(this, 8);
-                switch (f.optString("direction")) {
-                    case "incoming":
-                        actions.addView(Ui.button(this, "Accept", true, v -> act("friends.respond", args("id", f.optString("id"), "accept", true), null, this::friends)));
-                        actions.addView(Ui.button(this, "Decline", false, v -> act("friends.respond", args("id", f.optString("id"), "accept", false), null, this::friends)));
-                        break;
-                    case "outgoing":
-                        actions.addView(Ui.button(this, "Cancel", false, v -> act("friends.remove", args("user_id", u.optString("id")), null, this::friends)));
-                        break;
-                    default:
-                        actions.addView(Ui.button(this, "Remove", false, v -> act("friends.remove", args("user_id", u.optString("id")), null, this::friends)));
-                        actions.addView(Ui.button(this, "Block", false, v -> act("users.block", args("user_id", u.optString("id")), "Blocked", this::friends)));
-                        actions.addView(Ui.button(this, "Report", false, v -> report("report.user", "user_id", u.optString("id"))));
-                }
-                card.addView(actions);
-                col.addView(card);
-            }
-            return col;
-        });
-    }
+    private View overlay;
 
-    // ------------------------------------------------------------------ me: profile, settings, library, notifications, developer
-    private void me() {
-        this.<JSONObject>load("account.get", null, "Me", d -> {
-            JSONObject acc = d.optJSONObject("value");
-            JSONObject p = acc.optJSONObject("profile");
-            JSONObject s = acc.optJSONObject("settings");
-            LinearLayout col = Ui.column(this, 12);
-            if (d.optBoolean("from_cache")) col.addView(Ui.muted(this, "Offline — showing saved profile"));
-            EditText display = Ui.input(this, "Display name", false);
-            display.setText(p.optString("display_name"));
-            EditText bio = Ui.input(this, "Bio", false);
-            bio.setText(p.isNull("bio") ? "" : p.optString("bio"));
-            LinearLayout profile = Ui.card(this);
-            profile.addView(Ui.h2(this, "@" + p.optString("username")));
-            profile.addView(display);
-            profile.addView(bio);
-            profile.addView(Ui.button(this, "Save profile", true, v -> act("profile.update",
-                    args("display_name", display.getText().toString().trim(), "bio", bio.getText().toString().trim()), "Saved — updates on Desktop too", null)));
-            col.addView(profile);
-
-            CheckBox requests = new CheckBox(this);
-            requests.setText("Allow friend requests");
-            requests.setTextColor(Ui.TEXT);
-            requests.setChecked(s.optBoolean("allow_friend_requests"));
-            requests.setOnCheckedChangeListener((b, on) -> act("settings.update", args("allow_friend_requests", on), null, null));
-            LinearLayout settings = Ui.card(this);
-            settings.addView(Ui.h2(this, "Settings"));
-            settings.addView(requests);
-            col.addView(settings);
-
-            col.addView(Ui.button(this, "Library", false, v -> go(this::library, true)));
-            col.addView(Ui.button(this, "Notifications", false, v -> go(this::notifications, true)));
-            col.addView(Ui.button(this, "Developer", false, v -> go(this::developer, true)));
-            col.addView(Ui.button(this, "Sign out", false, v -> act("auth.sign_out", null, null, () -> login(false))));
-            return col;
-        });
-    }
-
-    private void library() {
-        this.<JSONObject>load("games.library", null, "Library", d -> {
-            LinearLayout col = Ui.column(this, 10);
-            JSONArray games = d.optJSONArray("value");
-            if (games == null || games.length() == 0) col.addView(Ui.stateMessage(this, "Your library is empty", "Favorite games to keep them here.", null));
-            for (int i = 0; games != null && i < games.length(); i++) col.addView(gameRow(games.optJSONObject(i)));
-            return col;
-        });
-    }
-
-    private void notifications() {
-        this.<JSONObject>load("notifications.list", null, "Notifications", d -> {
-            LinearLayout col = Ui.column(this, 8);
-            col.addView(Ui.button(this, "Mark all read", false, v -> act("notifications.read_all", null, null, this::notifications)));
-            JSONArray list = d.optJSONArray("value");
-            if (list == null || list.length() == 0) col.addView(Ui.stateMessage(this, "You're all caught up", "", null));
-            for (int i = 0; list != null && i < list.length(); i++) {
-                JSONObject n = list.optJSONObject(i);
-                LinearLayout card = Ui.card(this);
-                card.addView(Ui.text(this, describe(n), 15, n.isNull("read_at"), Ui.TEXT));
-                card.addView(Ui.muted(this, shortTime(n.optString("created_at"))));
-                col.addView(card);
-            }
-            return col;
-        });
-    }
-
-    static String shortTime(String iso) {
-        String s = iso.replace('T', ' ');
-        return s.length() >= 16 ? s.substring(0, 16) : s;
-    }
-
-    static String stars(int n) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < 5; i++) sb.append(i < n ? '★' : '☆');
-        return sb.toString();
-    }
-
-    static String describe(JSONObject n) {
-        JSONObject p = n.optJSONObject("payload");
-        switch (n.optString("kind")) {
-            case "friend_request": return "You have a new friend request";
-            case "friend_accepted": return "Your friend request was accepted";
-            case "game_approved": return "\"" + (p != null ? p.optString("title") : "Your game") + "\" is now live";
-            case "game_rejected": return "Your game needs changes before publishing";
-            case "developer_approved": return "You're now a BLOXA developer!";
-            case "developer_rejected": return "Your developer application was not approved";
-            case "moderation_notice": return "A moderator took action" + (p != null && p.has("reason") ? ": " + p.optString("reason") : "");
-            case "reward_granted": return "You earned " + (p != null ? p.optInt("amount") : 0) + " credits";
-            default: return p != null ? p.optString("message", "Message from BLOXA") : "Message from BLOXA";
+    /** Shows a bottom sheet over the page (scrim tap or back dismisses). */
+    void sheet(String title, View body) {
+        dismissOverlay();
+        FrameLayout layer = new FrameLayout(this);
+        View scrim = new View(this);
+        scrim.setBackgroundColor(Ui.soft(Color.BLACK, 0.6f));
+        scrim.setOnClickListener(v -> dismissOverlay());
+        scrim.setContentDescription("Close");
+        layer.addView(scrim);
+        LinearLayout panel = Ui.column(this, 14);
+        panel.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.BORDER, 24));
+        int p = Ui.dp(this, 20);
+        panel.setPadding(p, Ui.dp(this, 10), p, p + barsBottom);
+        View handle = new View(this);
+        handle.setBackground(Ui.rounded(this, Ui.BORDER_STRONG, 0, 3));
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 5));
+        hl.gravity = Gravity.CENTER_HORIZONTAL;
+        panel.addView(handle, hl);
+        LinearLayout head = Ui.row(this, 8);
+        head.addView(Ui.h2(this, title), Ui.weight(1));
+        head.addView(Ui.iconButton(this, R.drawable.ic_bx_close, "Close", Ui.MUTED, v -> dismissOverlay()));
+        panel.addView(head, Ui.matchWidth());
+        ScrollView sv = new ScrollView(this);
+        sv.addView(body);
+        panel.addView(sv, Ui.matchWidth());
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        layer.addView(panel, lp);
+        panel.setOnClickListener(v -> { });
+        root.addView(layer);
+        overlay = layer;
+        if (!Ui.reducedMotion(this)) {
+            scrim.setAlpha(0f);
+            scrim.animate().alpha(1f).setDuration(180).start();
+            panel.setTranslationY(Ui.dp(this, 80));
+            panel.setAlpha(0f);
+            panel.animate().translationY(0).alpha(1f).setDuration(220).start();
         }
     }
 
-    private void developer() {
-        this.<JSONObject>load("dev.state", null, "Developer", d -> {
-            LinearLayout col = Ui.column(this, 10);
-            JSONObject perms = d.optJSONObject("permissions");
-            JSONObject prof = d.optJSONObject("profile");
-            if (perms != null && perms.optBoolean("can_publish")) {
-                col.addView(Ui.muted(this, "Create games and submit packages from BLOXA Desktop. Your games:"));
-                LinearLayout list = Ui.column(this, 8);
-                col.addView(list);
-                NativeBridge.<JSONArray>call("dev.games", null, new NativeBridge.Callback<>() {
-                    public void ok(JSONArray games) {
-                        if (games.length() == 0) list.addView(Ui.muted(MainActivity.this, "No games yet."));
-                        for (int i = 0; i < games.length(); i++) {
-                            JSONObject g = games.optJSONObject(i);
-                            LinearLayout c = Ui.card(MainActivity.this);
-                            c.addView(Ui.h2(MainActivity.this, g.optString("title")));
-                            c.addView(Ui.muted(MainActivity.this, g.optString("status") + " · " + g.optLong("play_count") + " plays"));
-                            list.addView(c);
-                        }
-                    }
-                    public void error(NativeBridge.BloxaError e) { list.addView(Ui.muted(MainActivity.this, e.getMessage())); }
-                });
-            } else if (prof != null) {
-                col.addView(Ui.h2(this, prof.optString("studio_name")));
-                col.addView(Ui.body(this, "Application status: " + prof.optString("application_status")));
-            } else {
-                EditText studio = Ui.input(this, "Studio name", false);
-                EditText about = Ui.input(this, "What games do you want to make?", false);
-                col.addView(Ui.muted(this, "A moderator reviews every developer application and every game version."));
-                col.addView(studio);
-                col.addView(about);
-                col.addView(Ui.button(this, "Apply", true, v -> act("dev.apply",
-                        args("studio_name", studio.getText().toString(), "about", about.getText().toString()), "Application sent!", this::developer)));
+    boolean dismissOverlay() {
+        if (overlay == null) return false;
+        View o = overlay;
+        overlay = null;
+        root.removeView(o);
+        return true;
+    }
+
+    /** Confirmation sheet; {@code onConfirm} runs only when confirmed. */
+    void confirm(String title, String message, String confirmLabel, boolean danger, Runnable onConfirm) {
+        LinearLayout body = Ui.column(this, 16);
+        body.addView(Ui.body(this, message));
+        LinearLayout actions = Ui.row(this, 10);
+        actions.addView(Ui.button(this, "Cancel", Ui.Variant.NEUTRAL, 0, v -> dismissOverlay()), Ui.weight(1));
+        actions.addView(Ui.button(this, confirmLabel, danger ? Ui.Variant.DANGER : Ui.Variant.PRIMARY, 0, v -> {
+            dismissOverlay();
+            onConfirm.run();
+        }), Ui.weight(1));
+        body.addView(actions, Ui.matchWidth());
+        sheet(title, body);
+    }
+
+    /** Report flow shared by users and games: reason chips + optional details. */
+    void report(String title, String op, String idKey, String id) {
+        String[] reasons = {"harassment", "inappropriate_content", "cheating", "scam", "impersonation", "personal_information", "other"};
+        String[] chosen = {reasons[0]};
+        LinearLayout body = Ui.column(this, 14);
+        LinearLayout chips = Ui.column(this, 8);
+        Runnable[] paint = new Runnable[1];
+        paint[0] = () -> {
+            chips.removeAllViews();
+            java.util.List<View> row = new java.util.ArrayList<>();
+            for (String r : reasons) row.add(Ui.chip(this, Ui.cap(r), r.equals(chosen[0]), v -> { chosen[0] = r; paint[0].run(); }));
+            for (int i = 0; i < row.size(); i += 2) {
+                LinearLayout line = Ui.row(this, 8);
+                line.addView(row.get(i), Ui.weight(1));
+                if (i + 1 < row.size()) line.addView(row.get(i + 1), Ui.weight(1)); else line.addView(new android.widget.Space(this), Ui.weight(1));
+                chips.addView(line, Ui.matchWidth());
             }
-            return col;
-        });
+        };
+        paint[0].run();
+        android.widget.EditText details = Ui.input(this, "Details (optional, no personal info)", false);
+        body.addView(chips, Ui.matchWidth());
+        body.addView(details, Ui.matchWidth());
+        body.addView(Ui.subtle(this, "Reports are private. BLOXA moderators review every one."));
+        body.addView(Ui.button(this, "Send report", Ui.Variant.DANGER, R.drawable.ic_bx_flag, v -> {
+            dismissOverlay();
+            act(null, op, NativeBridge.args(idKey, id, "reason", chosen[0], "details", details.getText().toString().trim()),
+                    "Thanks — moderators will review it.", null);
+        }), Ui.matchWidth());
+        sheet(title, body);
     }
 }

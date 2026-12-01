@@ -73,5 +73,16 @@
   "realtime": {
     "websocket": "wss://{project}.supabase.co/realtime/v1/websocket?apikey={publishable_key}&vsn=1.0.0",
     "notifications_channel": "postgres_changes: event=INSERT schema=public table=notifications filter=user_id=eq.{id}"
+  },
+  "staff": {
+    "staff_developer_applications": "GET /rest/v1/developer_profiles?select=user_id,studio_name,about,website,application_status,created_at,applicant:profiles!developer_profiles_user_id_fkey(username,display_name)&application_status=eq.pending&order=created_at.asc",
+    "staff_publications": "GET /rest/v1/game_publications?select=id,game_id,version_id,submitted_at,game:games!game_publications_game_id_fkey(title,description,status),version:game_versions!game_publications_version_id_fkey(version_label,changelog,package_size,manifest),submitter:profiles!game_publications_submitted_by_fkey(username,display_name)&status=eq.pending&order=submitted_at.asc",
+    "staff_user_reports": "GET /rest/v1/user_reports?select=id,reported_user_id,reason,details,status,created_at,reporter:profiles!user_reports_reporter_id_fkey(username,display_name),reported:profiles!user_reports_reported_user_id_fkey(username,display_name)&status=in.(open,reviewing)&order=created_at.asc",
+    "staff_game_reports": "GET /rest/v1/game_reports?select=id,game_id,reason,details,status,created_at,reporter:profiles!game_reports_reporter_id_fkey(username,display_name),game:games!game_reports_game_id_fkey(title,status)&status=in.(open,reviewing)&order=created_at.asc",
+    "review_developer_application": "POST /rest/v1/rpc/review_developer_application",
+    "review_publication": "POST /rest/v1/rpc/review_publication",
+    "resolve_report": "POST /rest/v1/rpc/resolve_report",
+    "moderate_user": "POST /rest/v1/rpc/moderate_user",
+    "moderate_game": "POST /rest/v1/rpc/moderate_game"
   }
 }

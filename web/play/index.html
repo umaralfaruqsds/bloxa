@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>BLOXA Player</title>
+  <meta name="theme-color" content="#0A0B0F">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='11,6 19,10.5 11,15 3,10.5' fill='%23A996FF'/%3E%3Cpolygon points='3,10.5 11,15 11,23 3,18.5' fill='%237B61FF'/%3E%3Cpolygon points='19,10.5 19,18.5 11,23 11,15' fill='%235536E0'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #0A0B0F; --surface: #15181F; --surface-2: #1C2029; --border: #262B36; --text: #F3F4F7; --muted: #A0A6B4;
+      --accent: #7B61FF; --accent-2: #22D3EE; --danger: #F43F5E; --ok: #34D399;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #000; color: var(--text); overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; }
+    canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    .layer { position: fixed; inset: 0; pointer-events: none; }
+    [hidden] { display: none !important; }
+
+    /* ---------- menus ---------- */
+    .menu { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: auto;
+      background: radial-gradient(ellipse at 30% 20%, rgba(123,97,255,.18), transparent 60%), linear-gradient(180deg, rgba(10,11,15,.35), rgba(10,11,15,.88)); }
+    .card { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; background: rgba(21,24,31,.92); border: 1px solid var(--border);
+      border-radius: 16px; padding: 28px; backdrop-filter: blur(10px); box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+    .brand { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; letter-spacing: .12em; text-transform: uppercase; }
+    .brand svg { width: 22px; height: 22px; }
+    h1 { margin: 10px 0 6px; font-size: 34px; letter-spacing: -.01em; }
+    .sub { color: var(--muted); line-height: 1.55; margin: 0 0 18px; font-size: 15px; }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+    .chip { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); }
+    .row { display: grid; grid-template-columns: 130px 1fr; align-items: center; gap: 12px; margin: 12px 0; font-size: 14px; color: var(--muted); }
+    select, input[type=range] { width: 100%; accent-color: var(--accent); }
+    select { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px; font: inherit; }
+    .btns { display: flex; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+    button { font: inherit; cursor: pointer; border-radius: 10px; padding: 12px 20px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-weight: 600; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; flex: 1; font-size: 16px; }
+    button:hover { filter: brightness(1.12); }
+    button:disabled { opacity: .5; cursor: progress; }
+    .keys { margin-top: 18px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 18px; font-size: 13px; color: var(--muted); }
+    .keys b { color: var(--text); font-weight: 600; display: inline-block; min-width: 70px; }
+    .err { color: var(--danger); margin-top: 12px; font-size: 14px; white-space: pre-wrap; }
+    .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 16px 0; }
+    .stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .stat span { display: block; color: var(--muted); font-size: 12px; } .stat b { font-size: 22px; }
+    .note { font-size: 12px; color: var(--muted); margin-top: 14px; line-height: 1.5; }
+    .loading { color: var(--muted); }
+
+    /* ---------- HUD ---------- */
+    #hud { font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
+    .xhair { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+    .xhair i { position: absolute; background: rgba(255,255,255,.92); box-shadow: 0 0 2px rgba(0,0,0,.9); }
+    .xhair .t, .xhair .b { width: 2px; height: 9px; left: -1px; }
+    .xhair .l, .xhair .r { height: 2px; width: 9px; top: -1px; }
+    .xhair .d { width: 2px; height: 2px; left: -1px; top: -1px; }
+    .hit { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; opacity: 0; }
+    .hit::before, .hit::after { content: ""; position: absolute; left: 12px; top: -2px; width: 2px; height: 30px; background: linear-gradient(#fff 0 35%, transparent 35% 65%, #fff 65%); }
+    .hit::before { transform: rotate(45deg); } .hit::after { transform: rotate(-45deg); }
+    .hit.kill::before, .hit.kill::after { background: linear-gradient(var(--danger) 0 38%, transparent 38% 62%, var(--danger) 62%); }
+    .hp { position: absolute; left: 28px; bottom: 26px; width: 260px; }
+    .hp .num { font-size: 30px; font-weight: 700; } .hp .lbl { font-size: 12px; color: #cfd3dc; letter-spacing: .1em; margin-left: 6px; }
+    .bar { height: 6px; background: rgba(255,255,255,.18); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+    .bar i { display: block; height: 100%; background: #f2f2f2; width: 100%; transition: width .15s; }
+    .bar i.low { background: var(--danger); }
+    .ammo { position: absolute; right: 28px; bottom: 26px; text-align: right; }
+    .ammo .wname { font-size: 13px; color: #d8dbe2; letter-spacing: .06em; text-transform: uppercase; }
+    .ammo .count { font-size: 40px; font-weight: 700; line-height: 1; } .ammo .count small { font-size: 20px; color: #c3c7cf; font-weight: 600; }
+    .ammo .mode { font-size: 12px; color: #c3c7cf; }
+    .ammo .count.low { color: #ffb4b4; }
+    .obj { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); text-align: center; }
+    .obj .title { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #e0e3ea; }
+    .obj .left { font-size: 22px; font-weight: 700; }
+    .obj .time { font-size: 12px; color: #c3c7cf; }
+    .feed { position: absolute; top: 18px; right: 22px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+    .feed div { background: rgba(10,11,15,.55); padding: 6px 10px; border-radius: 6px; font-size: 13px; border-left: 3px solid #fff; animation: fade 4s forwards; }
+    .feed div.hs { border-left-color: #ffcc4d; }
+    @keyframes fade { 0%, 80% { opacity: 1 } 100% { opacity: 0 } }
+    .prompt { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); background: rgba(10,11,15,.6); padding: 8px 14px; border-radius: 8px; font-size: 14px; }
+    .msg { position: absolute; left: 50%; top: 38%; transform: translateX(-50%); font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: #ffe08a; }
+    .vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(140,0,0,.85) 100%); opacity: 0; }
+    .dmg { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+    .dmg i { position: absolute; left: -60px; top: -170px; width: 120px; height: 40px; border-radius: 50% 50% 0 0 / 100% 100% 0 0; border-top: 6px solid rgba(255,40,40,.85); transform-origin: 60px 170px; opacity: 0; transition: opacity .6s; }
+    .scope { position: absolute; inset: 0; background: radial-gradient(circle at center, transparent 0, transparent 31vmin, #000 31.3vmin); }
+    .scope::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0,0,0,.9); }
+    .scope::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: rgba(0,0,0,.9); }
+    .scope i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #e33; }
+    .compass { position: absolute; top: 78px; left: 50%; transform: translateX(-50%); width: 300px; height: 20px; overflow: hidden; font-size: 12px; color: #dfe2e8;
+      mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); }
+    .compass .strip { position: absolute; top: 0; white-space: nowrap; }
+    .compass .strip span { display: inline-block; width: 30px; text-align: center; }
+    .compass::after { content: ""; position: absolute; left: 50%; top: 14px; width: 2px; height: 6px; background: #fff; }
+    .fps { position: absolute; left: 8px; top: 6px; font-size: 11px; color: #9aa; }
+
+    /* ---------- touch ---------- */
+    #touch { position: fixed; inset: 0; pointer-events: auto; }
+    .stick { position: absolute; left: 60px; bottom: 60px; width: 140px; height: 140px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); background: rgba(255,255,255,.06); opacity: .5; }
+    .stick.on { opacity: 1; }
+    .stick .knob { position: absolute; left: 45px; top: 45px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.4); }
+    .tbtn { position: absolute; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); background: rgba(20,22,28,.45); color: #fff; font-size: 12px; font-weight: 700;
+      display: grid; place-items: center; letter-spacing: .04em; }
+    .tbtn.on { background: rgba(123,97,255,.6); }
+    .tbtn[data-btn=fire] { right: 40px; bottom: 120px; width: 96px; height: 96px; font-size: 14px; background: rgba(244,63,94,.35); }
+    .tbtn[data-btn=aim] { right: 150px; bottom: 170px; width: 64px; height: 64px; }
+    .tbtn[data-btn=reload] { right: 150px; bottom: 90px; width: 56px; height: 56px; }
+    .tbtn[data-btn=jump] { right: 50px; bottom: 30px; width: 60px; height: 60px; }
+    .tbtn[data-btn=crouch] { right: 125px; bottom: 22px; width: 56px; height: 56px; }
+    .tbtn[data-btn=switch] { right: 40px; bottom: 236px; width: 56px; height: 56px; }
+    .tbtn[data-btn=use] { right: 230px; bottom: 130px; width: 60px; height: 60px; }
+    .tbtn[data-btn=pause] { right: 16px; top: 16px; width: 44px; height: 44px; border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <div id="hud" class="layer" hidden>
+    <div class="scope" data-scope hidden><i></i></div>
+    <div class="vignette" data-vignette></div>
+    <div class="dmg" data-dmg></div>
+    <div class="xhair" data-xhair><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="d"></i></div>
+    <div class="hit" data-hit></div>
+    <div class="obj"><div class="title" data-obj-title></div><div class="left" data-obj-left></div><div class="time" data-obj-time></div></div>
+    <div class="compass"><div class="strip" data-compass></div></div>
+    <div class="feed" data-feed></div>
+    <div class="prompt" data-prompt hidden></div>
+    <div class="msg" data-msg hidden></div>
+    <div class="hp"><span class="num" data-hp>100</span><span class="lbl">NYAWA</span><div class="bar"><i data-hpbar></i></div></div>
+    <div class="ammo"><div class="wname" data-wname></div><div class="count" data-count></div><div class="mode" data-mode></div></div>
+    <div class="fps" data-fps></div>
+  </div>
+
+  <div id="touch" hidden>
+    <div class="stick" data-stick><div class="knob" data-knob></div></div>
+    <div class="tbtn" data-btn="fire">TEMBAK</div>
+    <div class="tbtn" data-btn="aim">BIDIK</div>
+    <div class="tbtn" data-btn="reload">ISI</div>
+    <div class="tbtn" data-btn="jump">LOMPAT</div>
+    <div class="tbtn" data-btn="crouch">JONGKOK</div>
+    <div class="tbtn" data-btn="switch">GANTI</div>
+    <div class="tbtn" data-btn="use" hidden>AMBIL</div>
+    <div class="tbtn" data-btn="pause">II</div>
+  </div>
+
+  <!-- start / pause / end -->
+  <div class="menu" id="menu">
+    <div class="card">
+      <div class="brand">
+        <svg viewBox="0 0 24 24"><polygon points="11,6 19,10.5 11,15 3,10.5" fill="#A996FF"/><polygon points="3,10.5 11,15 11,23 3,18.5" fill="#7B61FF"/><polygon points="19,10.5 19,18.5 11,23 11,15" fill="#5536E0"/><polygon points="18,1 22,3.25 18,5.5 14,3.25" fill="#7BE7F7"/><polygon points="14,3.25 18,5.5 18,9.5 14,7.25" fill="#22D3EE"/><polygon points="22,3.25 22,7.25 18,9.5 18,5.5" fill="#0EA5C4"/></svg>
+        <span data-menu-kicker>BLOXA Player · bloxa-scene-v1</span>
+      </div>
+      <h1 data-menu-title>Memuat game…</h1>
+      <p class="sub" data-menu-desc><span class="loading">Mengunduh dan memeriksa paket .bloxa</span></p>
+      <div class="chips" data-menu-chips></div>
+      <div class="stats" data-menu-stats hidden></div>
+      <div data-settings>
+        <div class="row"><label for="diff">Kesulitan</label>
+          <select id="diff"><option value="easy">Mudah</option><option value="normal" selected>Normal</option><option value="realistic">Realistis</option></select></div>
+        <div class="row"><label for="quality">Grafis</label>
+          <select id="quality"><option value="high">Tinggi</option><option value="medium">Sedang</option><option value="low">Rendah</option></select></div>
+        <div class="row"><label for="sens">Sensitivitas</label><input id="sens" type="range" min="0.2" max="3" step="0.05" value="1"></div>
+        <div class="row"><label for="fov">Bidang pandang</label><input id="fov" type="range" min="60" max="100" step="1" value="78"></div>
+        <div class="row"><label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"></div>
+      </div>
+      <div class="btns">
+        <button class="primary" id="start" disabled>Main</button>
+        <button id="openFile" title="Buka paket .bloxa lain dari komputer">Buka .bloxa…</button>
+        <input type="file" id="file" accept=".bloxa,application/zip" hidden>
+      </div>
+      <div class="err" id="err" hidden></div>
+      <div class="keys" data-keys>
+        <div><b>WASD</b> bergerak</div><div><b>Mouse</b> membidik</div>
+        <div><b>Klik kiri</b> tembak</div><div><b>Klik kanan</b> bidik (ADS)</div>
+        <div><b>Shift</b> lari / tahan napas</div><div><b>Ctrl / C</b> jongkok</div>
+        <div><b>Spasi</b> lompat</div><div><b>R</b> isi ulang</div>
+        <div><b>1 2 3 / Q</b> ganti senjata</div><div><b>E</b> ambil senjata</div>
+      </div>
+      <p class="note">Game ini adalah paket data (tanpa kode) yang dijalankan oleh pemutar resmi BLOXA. Mode V2: satu pemain melawan bot.</p>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

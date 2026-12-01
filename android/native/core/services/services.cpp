@@ -1,5 +1,7 @@
 #include "core/services/services.hpp"
 
+#include <regex>
+
 #include <algorithm>
 
 #include "core/error_handling/error_mapper.hpp"
@@ -68,9 +70,15 @@ Loaded<std::vector<models::Category>> GameService::categories() {
 
 Route GameService::discover_route(const Query& q) {
     Route r = Route::named("games_list");
-    std::string term = q.search;
-    for (char& c : term) {
-        if (c == '%' || c == '*' || c == ',' || c == '(' || c == ')') c = ' ';
+    // Match the search text literally: escape LIKE metacharacters ('\\', '_', '%'), drop the PostgREST
+    // wildcard '*' and filter syntax (',', '(', ')') plus control characters. Mirrors Endpoints.likeLiteral (Desktop).
+    const std::string raw = q.search.substr(0, 60);  // cap the raw text first so an escape is never split
+    std::string term;
+    term.reserve(raw.size() + 8);
+    for (unsigned char c : raw) {
+        if (c == '\\' || c == '_' || c == '%') { term += '\\'; term += static_cast<char>(c); }
+        else if (c == '*' || c == ',' || c == '(' || c == ')' || c < 0x20 || c == 0x7f) term += ' ';
+        else term += static_cast<char>(c);
     }
     const auto a = term.find_first_not_of(' ');
     if (a != std::string::npos) {
@@ -248,6 +256,69 @@ void DeveloperService::apply(const std::string& studio, const std::string& about
 
 std::vector<models::Game> DeveloperService::my_games() {
     return ctx_.client().call(Route::named("my_games").with("id", ctx_.require_user_id())).get<std::vector<models::Game>>();
+}
+
+
+nlohmann::json DeveloperService::versions(const std::string& game_id) {
+    return ctx_.client().call(Route::named("game_versions").with("id", game_id));
+}
+
+nlohmann::json DeveloperService::stats(const std::string& game_id) {
+    return ctx_.client().call(Route::named("game_stats").with("id", game_id));
+}
+
+// ---------------------------------------------------------------- additions (V2 UI)
+json GameService::current_version(const models::Game& g) {
+    json versions = ctx_.client().call(Route::named("game_versions").with("id", g.id));
+    for (const auto& v : versions) {
+        if (v.value("status", "") != "approved") continue;
+        if (g.current_version_id && v.value("id", "") != *g.current_version_id) continue;
+        return v;
+    }
+    return nullptr;
+}
+
+json GameService::package_url(const models::Game& g) {
+    json v = current_version(g);
+    if (!v.is_object() || !v.contains("package_path") || !v["package_path"].is_string()) {
+        throw BloxaError("NOT_FOUND", "This game has no approved version to play yet.");
+    }
+    const std::string path = v["package_path"].get<std::string>();
+    static const std::regex kPath("^[0-9a-f-]{36}/[A-Za-z0-9._-]{1,120}\.bloxa$");
+    if (!std::regex_match(path, kPath)) throw BloxaError("INVALID_PACKAGE", "The package path is not valid.");
+    json r = ctx_.client().call(Route::of("POST /storage/v1/object/sign/game-packages/" + path), json{{"expiresIn", 600}});
+    std::string signed_path = r.is_object() ? r.value("signedURL", r.value("signedUrl", std::string())) : std::string();
+    if (signed_path.empty() || signed_path.front() != '/') throw BloxaError("SERVER_ERROR", "Could not prepare the game download.");
+    return json{{"url", ctx_.client().config().supabase_url + "/storage/v1" + signed_path},
+                {"sha256", v.value("package_sha256", json(nullptr))},
+                {"size", v.value("package_size", json(nullptr))},
+                {"version", v.value("version_label", std::string())}};
+}
+
+void GameService::record_play(const std::string& game_id) {
+    ctx_.client().call(Route::named("record_play"), json{{"p_game_id", game_id}});
+}
+
+std::vector<models::Game> GameService::recently_viewed() {
+    auto hit = ctx_.cache().get("recent_games");
+    if (!hit || !hit->data.is_array()) return {};
+    try {
+        return hit->data.get<std::vector<models::Game>>();
+    } catch (const json::exception&) {
+        return {};
+    }
+}
+
+void GameService::mark_viewed(const models::Game& g) {
+    std::vector<models::Game> list = recently_viewed();
+    list.erase(std::remove_if(list.begin(), list.end(), [&](const models::Game& x) { return x.id == g.id; }), list.end());
+    list.insert(list.begin(), g);
+    if (list.size() > kRecentLimit) list.resize(kRecentLimit);
+    ctx_.cache().put("recent_games", list);
+}
+
+json SocialService::blocked() {
+    return ctx_.client().call(Route::named("blocked_users"));
 }
 
 }  // namespace bloxa

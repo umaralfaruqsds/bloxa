@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unduh BLOXA — Windows & Android</title>
+  <meta name="description" content="Unduh BLOXA untuk Windows dan Android. Satu akun untuk kedua aplikasi. Tanpa chat pribadi, tanpa uang sungguhan, setiap game diperiksa moderator.">
+  <meta name="theme-color" content="#0A0B0F">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='11,6 19,10.5 11,15 3,10.5' fill='%23A996FF'/%3E%3Cpolygon points='3,10.5 11,15 11,23 3,18.5' fill='%237B61FF'/%3E%3Cpolygon points='19,10.5 19,18.5 11,23 11,15' fill='%235536E0'/%3E%3Cpolygon points='18,1 22,3.25 18,5.5 14,3.25' fill='%237BE7F7'/%3E%3Cpolygon points='14,3.25 18,5.5 18,9.5 14,7.25' fill='%2322D3EE'/%3E%3Cpolygon points='22,3.25 22,7.25 18,9.5 18,5.5' fill='%230EA5C4'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #0A0B0F; --bg-raised: #101218; --surface: #15181F; --surface-2: #1C2029; --surface-3: #252A35;
+      --border: #262B36; --border-strong: #353B4A;
+      --text: #F3F4F7; --muted: #A0A6B4; --subtle: #6E7584;
+      --accent: #7B61FF; --accent-hover: #8F7AFF; --accent-pressed: #6548F5; --cyan: #22D3EE;
+      --success: #34D399; --warning: #FBBF24;
+      --radius: 14px; --radius-lg: 20px;
+      --font: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+      color-scheme: dark;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #F4F5F9; --bg-raised: #FFFFFF; --surface: #FFFFFF; --surface-2: #EEF0F5; --surface-3: #E2E5EC;
+        --border: #DCE0E8; --border-strong: #C5CBD6; --text: #12141A; --muted: #565D6C; --subtle: #7D8494;
+        --accent: #6548F5; --accent-hover: #7B61FF; --accent-pressed: #5536E0; --cyan: #0E9FB8;
+        color-scheme: light;
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--font); -webkit-font-smoothing: antialiased; }
+    a { color: inherit; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    .skip { position: absolute; left: -999px; top: 8px; background: var(--accent); color: #fff; padding: 8px 14px; border-radius: 8px; z-index: 10; }
+    .skip:focus { left: 8px; }
+    :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; border-radius: 6px; }
+
+    /* header */
+    header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+    .bar { display: flex; align-items: center; gap: 24px; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 800; letter-spacing: .06em; font-size: 18px; }
+    .brand svg { width: 30px; height: 30px; }
+    nav { margin-left: auto; display: flex; gap: 22px; }
+    nav a { text-decoration: none; color: var(--muted); font-weight: 600; font-size: 14px; }
+    nav a:hover { color: var(--text); }
+    @media (max-width: 640px) { nav { display: none; } }
+
+    /* hero */
+    .hero { padding-top: 72px; padding-bottom: 40px; display: grid; grid-template-columns: 1.15fr .85fr; gap: 48px; align-items: center; }
+    @media (max-width: 880px) { .hero { grid-template-columns: 1fr; padding-top: 40px; gap: 24px; } .hero-art { order: -1; max-width: 280px; margin: 0 auto; } }
+    .pill { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+            color: var(--muted); background: var(--surface); border: 1px solid var(--border); padding: 6px 12px; border-radius: 999px; }
+    .pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+    h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.08; margin: 18px 0 16px; letter-spacing: -.02em; }
+    h1 .grad { background: linear-gradient(135deg, #8F7AFF, var(--cyan)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .lead { color: var(--muted); font-size: 17px; max-width: 34em; margin: 0 0 28px; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .btn { display: inline-flex; align-items: center; gap: 10px; padding: 13px 20px; border-radius: 12px; font-weight: 700; font-size: 15px;
+           text-decoration: none; border: 1px solid transparent; cursor: pointer; transition: background .15s, transform .15s, border-color .15s; }
+    .btn svg { width: 20px; height: 20px; flex: none; }
+    .btn.primary { background: var(--accent); color: #fff; }
+    .btn.primary:hover { background: var(--accent-hover); transform: translateY(-1px); }
+    .btn.primary:active { background: var(--accent-pressed); transform: none; }
+    .btn.ghost { background: var(--surface); border-color: var(--border); color: var(--text); }
+    .btn.ghost:hover { border-color: var(--border-strong); background: var(--surface-2); }
+    .btn[aria-disabled="true"] { opacity: .5; pointer-events: none; }
+    .hint { color: var(--subtle); font-size: 13px; margin-top: 12px; }
+    .hero-art { position: relative; aspect-ratio: 1; }
+    .hero-art::before { content: ""; position: absolute; inset: 8%; background: radial-gradient(closest-side, rgba(123,97,255,.35), rgba(34,211,238,.12) 60%, transparent); filter: blur(10px); }
+    .hero-art svg { position: relative; width: 100%; height: 100%; }
+    @media (prefers-reduced-motion: no-preference) {
+      .float { animation: float 5s ease-in-out infinite; transform-origin: center; }
+      @keyframes float { 50% { transform: translateY(-5px); } }
+    }
+
+    /* sections */
+    section { padding: 56px 0; }
+    h2 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -.01em; }
+    .sub { color: var(--muted); margin: 0 0 28px; max-width: 40em; }
+    .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    @media (max-width: 880px) { .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); } }
+    .grid2 > *, .grid3 > *, .hero > * { min-width: 0; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 26px; }
+
+    /* download cards */
+    .dl { display: flex; flex-direction: column; gap: 18px; position: relative; }
+    .dl.recommended { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent), 0 20px 50px -30px var(--accent); }
+    .dl .tagline { position: absolute; top: 18px; right: 18px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+                   color: #fff; background: var(--accent); padding: 4px 10px; border-radius: 999px; display: none; }
+    .dl.recommended .tagline { display: inline-block; }
+    .dl-head { display: flex; gap: 16px; align-items: center; }
+    .os-icon { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-2); flex: none; }
+    .os-icon svg { width: 26px; height: 26px; }
+    .dl h3 { margin: 0; font-size: 20px; }
+    .meta { color: var(--muted); font-size: 13px; margin: 2px 0 0; }
+    .specs { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 13px; margin: 0; }
+    .specs dt { color: var(--subtle); }
+    .specs dd { margin: 0; color: var(--text); }
+    .hash { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: var(--muted); word-break: break-all; }
+    details { border-top: 1px solid var(--border); padding-top: 14px; }
+    summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--text); list-style: none; display: flex; align-items: center; gap: 8px; }
+    summary::-webkit-details-marker { display: none; }
+    summary::before { content: ""; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s; }
+    details[open] summary::before { transform: rotate(45deg); }
+    ol.steps { margin: 12px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+    ol.steps li { margin: 6px 0; }
+    ol.steps b { color: var(--text); font-weight: 600; }
+
+    /* features */
+    .feat { display: flex; flex-direction: column; gap: 10px; }
+    .feat .ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-hover); }
+    .feat .ic.cyan { background: color-mix(in srgb, var(--cyan) 16%, transparent); color: var(--cyan); }
+    .feat .ic.green { background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success); }
+    .feat .ic svg { width: 22px; height: 22px; fill: currentColor; }
+    .feat h3 { margin: 4px 0 0; font-size: 17px; }
+    .feat p { margin: 0; color: var(--muted); font-size: 14px; }
+
+    .safety { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 0; padding: 0; list-style: none; }
+    @media (max-width: 880px) { .safety { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 420px) { .safety { grid-template-columns: minmax(0, 1fr); } .wrap { padding: 0 18px; } }
+    .safety li { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; font-size: 14px; color: var(--muted); }
+    .safety b { display: block; color: var(--text); margin-bottom: 4px; font-size: 15px; }
+
+    .faq details { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 10px; }
+    .faq details p { color: var(--muted); margin: 10px 0 0; font-size: 14px; }
+
+    footer { border-top: 1px solid var(--border); padding: 28px 0 40px; color: var(--subtle); font-size: 13px; }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#unduh">Langsung ke unduhan</a>
+
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="#" aria-label="BLOXA — beranda">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A996FF"/><stop offset="1" stop-color="#22D3EE"/></linearGradient></defs>
+          <polygon points="11,6 19,10.5 11,15 3,10.5" fill="url(#g1)"/><polygon points="3,10.5 11,15 11,23 3,18.5" fill="#7B61FF"/>
+          <polygon points="19,10.5 19,18.5 11,23 11,15" fill="#5536E0"/><polygon points="18,1 22,3.25 18,5.5 14,3.25" fill="#7BE7F7"/>
+          <polygon points="14,3.25 18,5.5 18,9.5 14,7.25" fill="#22D3EE"/><polygon points="22,3.25 22,7.25 18,9.5 18,5.5" fill="#0EA5C4"/>
+        </svg>
+        BLOXA
+      </a>
+      <nav aria-label="Navigasi utama">
+        <a href="#unduh">Unduh</a>
+        <a href="#fitur">Fitur</a>
+        <a href="#aman">Keamanan</a>
+        <a href="#tanya">Tanya jawab</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div>
+        <span class="pill"><i></i> <span data-version>Versi 2.0</span> · Gratis</span>
+        <h1>Bangun dunia balok,<br><span class="grad">main bareng teman.</span></h1>
+        <p class="lead">BLOXA adalah platform game yang aman untuk bermain dan berkarya. Atur avatarmu, tambah teman, dan terbitkan game buatanmu sendiri. Satu akun untuk Windows dan Android.</p>
+        <div class="cta">
+          <a class="btn primary" id="hero-dl" href="#unduh">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 L12 14 M7 9.5 L12 14.5 L17 9.5" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="18" width="16" height="2.6" rx="1.3"/></svg>
+            <span>Unduh BLOXA</span>
+          </a>
+          <a class="btn ghost" href="#fitur">Lihat fitur</a>
+        </div>
+        <p class="hint" id="hero-hint">Tersedia untuk Windows 10/11 dan Android 8.0 ke atas.</p>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 240 240">
+          <defs>
+            <linearGradient id="top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A996FF"/><stop offset="1" stop-color="#22D3EE"/></linearGradient>
+          </defs>
+          <g transform="translate(20 34) scale(8.4)">
+            <polygon points="11,6 19,10.5 11,15 3,10.5" fill="url(#top)"/>
+            <polygon points="3,10.5 11,15 11,23 3,18.5" fill="#7B61FF"/>
+            <polygon points="19,10.5 19,18.5 11,23 11,15" fill="#5536E0"/>
+            <g class="float">
+              <polygon points="18,1 22,3.25 18,5.5 14,3.25" fill="#7BE7F7"/>
+              <polygon points="14,3.25 18,5.5 18,9.5 14,7.25" fill="#22D3EE"/>
+              <polygon points="22,3.25 22,7.25 18,9.5 18,5.5" fill="#0EA5C4"/>
+            </g>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <section id="unduh" aria-labelledby="unduh-h">
+      <div class="wrap">
+        <h2 id="unduh-h">Unduh BLOXA</h2>
+        <p class="sub">Pilih perangkatmu. Daftar sekali, lalu masuk dengan akun yang sama di komputer dan HP.</p>
+        <div class="grid2">
+
+          <article class="card dl" data-os="windows">
+            <span class="tagline">Untuk perangkatmu</span>
+            <div class="dl-head">
+              <div class="os-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path fill="#38BDF8" d="M2 4.6 10 3.5v7.9H2zM11 3.4 22 2v9.4H11zM2 12.5h8v7.9l-8-1.1zM11 12.5h11V22l-11-1.5z"/></svg>
+              </div>
+              <div>
+                <h3>Windows</h3>
+                <p class="meta">Windows 10 / 11, 64-bit</p>
+              </div>
+            </div>
+            <dl class="specs">
+              <dt>File</dt><dd data-file="windows">BLOXA-Desktop-Windows.zip</dd>
+              <dt>Ukuran</dt><dd data-size="windows">± 30 MB (± 70 MB setelah diekstrak)</dd>
+              <dt>Perlu Java?</dt><dd>Tidak, sudah termasuk</dd>
+            </dl>
+            <a class="btn primary" data-link="windows" href="downloads/BLOXA-Desktop-Windows.zip" download>
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 L12 14 M7 9.5 L12 14.5 L17 9.5" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="18" width="16" height="2.6" rx="1.3"/></svg>
+              Unduh untuk Windows
+            </a>
+            <details>
+              <summary>Cara memasang</summary>
+              <ol class="steps">
+                <li>Buka file <b>BLOXA-Desktop-Windows.zip</b> yang sudah diunduh, lalu klik <b>Extract all</b>.</li>
+                <li>Buka folder <b>BLOXA-Desktop</b>, lalu klik dua kali <b>BLOXA-Desktop.exe</b>.</li>
+                <li>Kalau muncul layar biru <b>"Windows protected your PC"</b>, klik <b>More info</b> lalu <b>Run anyway</b>. Ini muncul karena aplikasi belum ditandatangani secara digital.</li>
+                <li>Daftar atau masuk dengan akun BLOXA-mu.</li>
+              </ol>
+            </details>
+            <p class="hash" data-hash="windows" hidden></p>
+          </article>
+
+          <article class="card dl" data-os="android">
+            <span class="tagline">Untuk perangkatmu</span>
+            <div class="dl-head">
+              <div class="os-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path fill="#34D399" d="M6 9h12v8.5a1.5 1.5 0 0 1-1.5 1.5H15v2.6a1.4 1.4 0 0 1-2.8 0V19h-.4v2.6a1.4 1.4 0 0 1-2.8 0V19H7.5A1.5 1.5 0 0 1 6 17.5zM3.4 9a1.4 1.4 0 0 1 1.4 1.4v5.2a1.4 1.4 0 0 1-2.8 0v-5.2A1.4 1.4 0 0 1 3.4 9zm17.2 0a1.4 1.4 0 0 1 1.4 1.4v5.2a1.4 1.4 0 0 1-2.8 0v-5.2A1.4 1.4 0 0 1 20.6 9zM6 8a6 6 0 0 1 3-4.6L8 1.8l.7-.4 1 1.7a6.2 6.2 0 0 1 4.6 0l1-1.7.7.4-1 1.6A6 6 0 0 1 18 8zm3.5-2.4a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6zm5 0a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6z"/></svg>
+              </div>
+              <div>
+                <h3>Android</h3>
+                <p class="meta">Android 8.0 (Oreo) ke atas</p>
+              </div>
+            </div>
+            <dl class="specs">
+              <dt>File</dt><dd data-file="android">BLOXA-Android.apk</dd>
+              <dt>Ukuran</dt><dd data-size="android">± 6 MB</dd>
+              <dt>Sumber</dt><dd>Langsung dari situs ini (belum di Play Store)</dd>
+            </dl>
+            <a class="btn primary" data-link="android" href="downloads/BLOXA-Android.apk" download type="application/vnd.android.package-archive">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 L12 14 M7 9.5 L12 14.5 L17 9.5" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="18" width="16" height="2.6" rx="1.3"/></svg>
+              Unduh untuk Android
+            </a>
+            <details>
+              <summary>Cara memasang</summary>
+              <ol class="steps">
+                <li>Ketuk <b>Unduh untuk Android</b>, lalu buka file <b>BLOXA-Android.apk</b> dari notifikasi atau folder Download.</li>
+                <li>Kalau diminta, izinkan browser untuk <b>"Instal aplikasi tidak dikenal"</b> (Install unknown apps) di Pengaturan.</li>
+                <li>Ketuk <b>Instal</b>, lalu <b>Buka</b>.</li>
+                <li>Masuk dengan akun yang sama seperti di Windows.</li>
+              </ol>
+            </details>
+            <p class="hash" data-hash="android" hidden></p>
+          </article>
+
+        </div>
+      </div>
+    </section>
+
+    <section id="fitur" aria-labelledby="fitur-h">
+      <div class="wrap">
+        <h2 id="fitur-h">Apa saja yang ada di BLOXA?</h2>
+        <p class="sub">Semua yang kamu butuhkan untuk bermain dan membuat game, dengan aturan keamanan yang ketat.</p>
+        <div class="grid3">
+          <div class="card feat">
+            <div class="ic"><svg viewBox="0 0 24 24"><path d="M8 2h8v6H8zM5 9h14v6h-2v7h-4v-6h-2v6H7v-7H5z"/></svg></div>
+            <h3>Avatar buatanmu</h3>
+            <p>Pilih topi, rambut, baju, dan aksesori. Avatarmu ikut di Windows dan Android.</p>
+          </div>
+          <div class="card feat">
+            <div class="ic cyan"><svg viewBox="0 0 24 24"><path d="M8.2 6l1.6 1.6L5.4 12l4.4 4.4L8.2 18l-6-6zM15.8 6l6 6-6 6-1.6-1.6 4.4-4.4-4.4-4.4zM13.1 3.5l1.9.5-4.1 16.5-1.9-.5z"/></svg></div>
+            <h3>Jadi kreator game</h3>
+            <p>Daftar sebagai developer, unggah game-mu, dan lihat berapa banyak yang memainkannya.</p>
+          </div>
+          <div class="card feat">
+            <div class="ic green"><svg viewBox="0 0 24 24"><path d="M8.5 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM1.5 19c0-4.2 3-6 7-6s7 1.8 7 6zM17 6a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm-.2 7.1c3.4.2 5.7 1.9 5.7 5.4h-5.3c-.1-2.1-.8-3.9-2-5.1.5-.2 1-.3 1.6-.3z"/></svg></div>
+            <h3>Teman & hadiah harian</h3>
+            <p>Tambah teman lewat username, kumpulkan kredit setiap hari, dan tukar di Marketplace.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="aman" aria-labelledby="aman-h">
+      <div class="wrap">
+        <h2 id="aman-h">Aman sejak awal</h2>
+        <p class="sub">BLOXA dirancang supaya aman untuk pemain muda.</p>
+        <ul class="safety">
+          <li><b>Tanpa chat pribadi</b>Tidak ada pesan pribadi maupun chat suara.</li>
+          <li><b>Tanpa uang sungguhan</b>Kredit hanya didapat dari bermain, tidak bisa dibeli.</li>
+          <li><b>Game diperiksa</b>Setiap game dan setiap versinya diperiksa moderator sebelum terbit.</li>
+          <li><b>Blokir & laporkan</b>Blokir atau laporkan pemain dan game kapan saja.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="tanya" class="faq" aria-labelledby="tanya-h">
+      <div class="wrap">
+        <h2 id="tanya-h">Tanya jawab</h2>
+        <p class="sub">Pertanyaan yang sering muncul.</p>
+        <details>
+          <summary>Apakah BLOXA gratis?</summary>
+          <p>Ya. BLOXA gratis dan tidak ada pembelian dengan uang sungguhan.</p>
+        </details>
+        <details>
+          <summary>Kenapa Windows bilang aplikasinya "tidak dikenal"?</summary>
+          <p>Aplikasi BLOXA belum memiliki sertifikat tanda tangan digital. Klik <b>More info</b>, lalu <b>Run anyway</b>. Untuk memastikan file-nya asli, cocokkan kode SHA-256 di bawah tombol unduh.</p>
+        </details>
+        <details>
+          <summary>Apakah bisa dipakai di iPhone atau Mac?</summary>
+          <p>Belum. Saat ini BLOXA tersedia untuk Windows dan Android.</p>
+        </details>
+        <details>
+          <summary>Apakah akunku sama di komputer dan HP?</summary>
+          <p>Ya. Satu akun BLOXA bisa dipakai di kedua aplikasi. Avatar, teman, dan kreditmu ikut tersimpan.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© <span id="year">2026</span> BLOXA</span>
+      <span data-updated>Unduhan langsung dari server ini.</span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      "use strict";
+      // Supabase email links (password reset, sign-up confirmation) land on the Site URL with a #fragment:
+      // hand them to reset.html, keeping the fragment (it never reaches the server).
+      if (/(^#|&)(access_token|error_code|error)=/.test(location.hash)) {
+        location.replace("reset.html" + location.hash);
+        return;
+      }
+      document.getElementById("year").textContent = String(new Date().getFullYear());
+
+      // Highlight the card for the visitor's device (no tracking, nothing is sent anywhere).
+      var ua = navigator.userAgent || "";
+      var os = /Android/i.test(ua) ? "android" : (/Windows/i.test(ua) ? "windows" : null);
+      var heroBtn = document.getElementById("hero-dl");
+      var heroHint = document.getElementById("hero-hint");
+      if (os) {
+        var card = document.querySelector('.dl[data-os="' + os + '"]');
+        if (card) card.classList.add("recommended");
+        heroBtn.querySelector("span").textContent = os === "android" ? "Unduh untuk Android" : "Unduh untuk Windows";
+        heroBtn.href = document.querySelector('[data-link="' + os + '"]').getAttribute("href");
+        heroBtn.setAttribute("download", "");
+        heroHint.textContent = os === "android"
+          ? "Gratis · Android 8.0 ke atas · Pakai Windows? Gulir ke bawah."
+          : "Gratis · Windows 10/11 64-bit · Pakai HP Android? Gulir ke bawah.";
+      } else if (/iPhone|iPad|Macintosh/i.test(ua)) {
+        heroHint.textContent = "BLOXA belum tersedia untuk iPhone dan Mac. Tersedia untuk Windows dan Android.";
+      }
+
+      // Optional: real sizes, SHA-256 and version from downloads/manifest.json (written by scripts/build-web.ps1).
+      function mb(bytes) { return (bytes / 1048576).toFixed(1).replace(".", ",") + " MB"; }
+      function setText(sel, text) { var el = document.querySelector(sel); if (el) el.textContent = text; }
+      if (!window.fetch) return;
+      fetch("downloads/manifest.json", { cache: "no-cache" })
+        .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+        .then(function (m) {
+          if (m && typeof m.version === "string" && /^[0-9.]{1,16}$/.test(m.version)) {
+            document.querySelectorAll("[data-version]").forEach(function (el) { el.textContent = "Versi " + m.version; });
+          }
+          ["windows", "android"].forEach(function (k) {
+            var f = m && m.files && m.files[k];
+            if (!f) {
+              var link = document.querySelector('[data-link="' + k + '"]');
+              link.setAttribute("aria-disabled", "true");
+              link.lastChild.textContent = " Segera hadir";
+              return;
+            }
+            if (typeof f.name === "string" && /^[A-Za-z0-9._-]{1,80}$/.test(f.name)) {
+              setText('[data-file="' + k + '"]', f.name);
+              document.querySelector('[data-link="' + k + '"]').setAttribute("href", "downloads/" + encodeURIComponent(f.name));
+              if (os === k) heroBtn.href = "downloads/" + encodeURIComponent(f.name);
+            }
+            if (typeof f.size === "number" && f.size > 0) {
+              var extra = (typeof f.unpacked === "number" && f.unpacked > f.size) ? " (" + mb(f.unpacked) + " setelah diekstrak)" : "";
+              setText('[data-size="' + k + '"]', mb(f.size) + extra);
+            }
+            if (typeof f.sha256 === "string" && /^[a-f0-9]{64}$/.test(f.sha256)) {
+              var h = document.querySelector('[data-hash="' + k + '"]');
+              h.textContent = "SHA-256: " + f.sha256;
+              h.hidden = false;
+            }
+          });
+          if (typeof m.built === "string" && /^\d{4}-\d{2}-\d{2}$/.test(m.built)) {
+            var d = new Date(m.built + "T00:00:00");
+            setText("[data-updated]", "Diperbarui " + d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) + ".");
+          }
+        })
+        .catch(function () { /* no manifest: keep the static text */ });
+    })();
+  </script>
+</body>
+</html>

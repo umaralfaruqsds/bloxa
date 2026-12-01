@@ -37,6 +37,10 @@ public:
 
     AuthService(std::shared_ptr<SupabaseClient> client, std::shared_ptr<SessionStore> store);
 
+    /** Client-side password policy (mirrors backend/supabase/config.toml): empty string when acceptable. */
+    static std::string password_problem(const std::string& password);
+    static constexpr std::size_t kPasswordMin = 10;
+
     bool restore();
     SignUpOutcome sign_up(const std::string& email, const std::string& password, const std::string& username,
                           const std::string& display_name);

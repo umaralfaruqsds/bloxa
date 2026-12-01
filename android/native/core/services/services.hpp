@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/authentication/auth_service.hpp"
+#include "core/error_handling/error.hpp"
 #include "core/models/models.hpp"
 #include "core/networking/supabase_client.hpp"
 #include "core/storage/cache_store.hpp"
@@ -77,6 +78,18 @@ public:
     Loaded<std::vector<models::Game>> library();
     void set_favorite(const std::string& game_id, bool favorite);
     static api::Route discover_route(const Query& q);
+    /** Approved version players get, or null (RLS exposes only approved versions of public games). */
+    nlohmann::json current_version(const models::Game& g);
+    /**
+     * Short-lived signed download URL for the approved package of a published game (RLS decides access).
+     * Returns {url, sha256, size, version}; the platform downloads and hands the bytes to the BLOXA player.
+     */
+    nlohmann::json package_url(const models::Game& g);
+    void record_play(const std::string& game_id);
+    /** Device-local "recently viewed" list, newest first (cache key "recent_games", same format as Desktop). */
+    std::vector<models::Game> recently_viewed();
+    void mark_viewed(const models::Game& g);
+    static constexpr std::size_t kRecentLimit = 12;
 private:
     ServiceContext& ctx_;
 };
@@ -94,6 +107,7 @@ public:
     std::string report_game(const std::string& game_id, const std::string& reason, const std::string& details);
     Loaded<std::vector<models::Notification>> notifications();
     int mark_all_read();
+    nlohmann::json blocked();  // [{"blocked_id","created_at"}]
 private:
     ServiceContext& ctx_;
 };
@@ -121,6 +135,8 @@ public:
     nlohmann::json state();  // {"profile": {...}|null, "permissions": {...}|null}
     void apply(const std::string& studio, const std::string& about, const std::string& website);
     std::vector<models::Game> my_games();
+    nlohmann::json versions(const std::string& game_id);
+    nlohmann::json stats(const std::string& game_id);  // last 30 days, newest first
 private:
     ServiceContext& ctx_;
 };

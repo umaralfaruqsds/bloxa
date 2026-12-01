@@ -180,7 +180,8 @@ TEST(endpoints_match_shared_contract) {
     }
     CHECK_EQ(bloxa::api::all_endpoints().size(), count);
     auto r = bloxa::api::Route::named("profile_by_username").with("username", "a b&c");
-    CHECK(r.path_and_query.size() > 17 && r.path_and_query.substr(r.path_and_query.size() - 17) == "username=ilike.a+b%26c");
+    const std::string want = "username=ilike.a+b%26c";  // same expectation as the desktop contract test
+    CHECK(r.path_and_query.size() >= want.size() && r.path_and_query.compare(r.path_and_query.size() - want.size(), want.size(), want) == 0);
 }
 
 TEST(avatar_render_golden) {
@@ -275,11 +276,11 @@ TEST(sign_up_checks_username_and_sends_contract_body) {
     t->reply(200, "false");
     auto client = std::make_shared<bloxa::SupabaseClient>(kConfig, t);
     bloxa::AuthService auth(client, std::make_shared<bloxa::MemorySessionStore>());
-    CHECK_EQ(error_code_of([&] { auth.sign_up("a@b.co", "long-password-1", "Taken_Name", "X"); }), std::string("USERNAME_TAKEN"));
+    CHECK_EQ(error_code_of([&] { auth.sign_up("a@b.co", "Long-password-1", "Taken_Name", "X"); }), std::string("USERNAME_TAKEN"));
     t->reply(200, "true").reply(200, R"({"id":"x","email":"a@b.co"})");
-    CHECK(auth.sign_up("a@b.co", "long-password-1", "Fresh_Name", "Fresh") == bloxa::AuthService::SignUpOutcome::ConfirmationRequired);
+    CHECK(auth.sign_up("a@b.co", "Long-password-1", "Fresh_Name", "Fresh") == bloxa::AuthService::SignUpOutcome::ConfirmationRequired);
     CHECK_EQ(json::parse(*t->requests[2].body),
-             json::parse(R"({"email":"a@b.co","password":"long-password-1","data":{"username":"Fresh_Name","display_name":"Fresh"}})"));
+             json::parse(R"({"email":"a@b.co","password":"Long-password-1","data":{"username":"Fresh_Name","display_name":"Fresh"}})"));
 }
 
 TEST(secret_keys_rejected) {
@@ -352,6 +353,41 @@ TEST(app_dispatch_envelopes_and_offline_fallback) {
     // Avatar render through the facade (explicit equipment, no network).
     r = json::parse(app.dispatch("avatar.render", json{{"equipment", load("fixtures/models/avatar_equipment.json")}}.dump()));
     CHECK_EQ(r["data"]["commands"].size(), size_t(13));
+    fs::remove_all(dir);
+}
+
+TEST(password_policy_matches_desktop_and_server_config) {
+    using bloxa::AuthService;
+    CHECK(!AuthService::password_problem("Short1").empty());
+    CHECK(!AuthService::password_problem("alllowercase123").empty());
+    CHECK(!AuthService::password_problem("NoDigitsHereAtAll").empty());
+    CHECK(AuthService::password_problem("Long-password-1").empty());
+    auto r = json::parse(bloxa::app::App(kConfig, std::make_shared<FakeTransport>(), std::make_shared<bloxa::MemorySessionStore>(),
+                                         (fs::temp_directory_path() / "bloxa_pw_test").string())
+                             .dispatch("auth.check_password", R"({"password":"weak"})"));
+    CHECK(r["ok"].get<bool>());
+    CHECK(!r["data"]["ok"].get<bool>());
+}
+
+TEST(viewing_a_game_records_it_in_recently_viewed_newest_first) {
+    auto t = std::make_shared<FakeTransport>();
+    fs::path dir = fs::temp_directory_path() / ("bloxa-recent-test-" + bloxa::util::uuid_v4());
+    bloxa::app::App app(kConfig, t, std::make_shared<bloxa::MemorySessionStore>(), dir.string());
+    auto game = [](const char* id, const char* title) {
+        return std::string(R"([{"id":")") + id + R"(","developer_id":"d","title":")" + title +
+               R"(","slug":"s","description":"","status":"published","play_count":0,"favorite_count":0,"rating_count":0,"created_at":"x","updated_at":"x"}])";
+    };
+    t->reply(200, "[]").reply(200, game("g1", "First"));
+    CHECK(json::parse(app.dispatch("games.get", R"({"id":"g1"})"))["ok"].get<bool>());
+    t->reply(200, "[]").reply(200, game("g2", "Second"));
+    CHECK(json::parse(app.dispatch("games.get", R"({"id":"g2"})"))["ok"].get<bool>());
+    t->reply(200, "[]").reply(200, game("g1", "First"));
+    CHECK(json::parse(app.dispatch("games.get", R"({"id":"g1"})"))["ok"].get<bool>());
+    json r = json::parse(app.dispatch("games.recent", "{}"));
+    CHECK(r["ok"].get<bool>());
+    CHECK_EQ(r["data"].size(), std::size_t(2));
+    CHECK_EQ(r["data"][0]["id"].get<std::string>(), std::string("g1"));
+    CHECK_EQ(r["data"][1]["id"].get<std::string>(), std::string("g2"));
     fs::remove_all(dir);
 }
 

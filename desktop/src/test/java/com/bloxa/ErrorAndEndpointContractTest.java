@@ -62,4 +62,30 @@ class ErrorAndEndpointContractTest {
         assertTrue(r.pathAndQuery().endsWith("username=ilike.a+b%26c"));
         assertThrows(IllegalArgumentException.class, () -> Endpoints.Route.of(Endpoints.PROFILE_BY_ID).with("nope", "x"));
     }
+
+    @Test
+    void staffEndpointsMatchSharedContractExactly() throws Exception {
+        JsonNode staff = ContractFixturesTest.resource("common/queries.json").get("staff");
+        assertNotNull(staff, "queries.json must have a staff section");
+        Set<String> keys = new HashSet<>();
+        staff.fields().forEachRemaining(e -> {
+            keys.add(e.getKey());
+            assertEquals(e.getValue().asText(), Endpoints.STAFF.get(e.getKey()), "staff endpoint '" + e.getKey() + "' drifted from contract");
+        });
+        assertEquals(keys, Endpoints.STAFF.keySet());
+    }
+
+    @Test
+    void likeLiteralNeutralisesWildcardsAndFilterSyntax() {
+        assertEquals("U\\_dev", Endpoints.likeLiteral("U_dev"));
+        assertEquals("100\\%", Endpoints.likeLiteral("100%"));
+        assertEquals("a\\\\b", Endpoints.likeLiteral("a\\b"));
+        assertEquals(" ", Endpoints.likeLiteral("*"));
+        assertEquals("x  y ", Endpoints.likeLiteral("x,(y)"));
+        assertEquals("ab", Endpoints.likeLiteral("a\nb"));
+        assertEquals("", Endpoints.likeLiteral(null));
+        // encoded into the URL, an injected filter like "x&role=eq.admin" stays inside the one value
+        var r = Endpoints.Route.of(Endpoints.PROFILE_BY_USERNAME).with("username", Endpoints.likeLiteral("x&role=eq.admin"));
+        assertTrue(r.pathAndQuery().endsWith("username=ilike.x%26role%3Deq.admin"));
+    }
 }

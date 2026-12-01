@@ -48,10 +48,32 @@ android {
 
     buildFeatures { buildConfig true }
 
+    // Release signing comes from android/keystore.properties (git-ignored) or env vars:
+    //   storeFile, storePassword, keyAlias, keyPassword  /  BLOXA_KEYSTORE, BLOXA_KEYSTORE_PASSWORD, BLOXA_KEY_ALIAS, BLOXA_KEY_PASSWORD
+    // Without them the release APK is signed with the local debug key (installable for testing/sideloading,
+    // NOT for store distribution) and the build says so.
+    def ks = new Properties()
+    def ksFile = rootProject.file('keystore.properties')
+    if (ksFile.exists()) ksFile.withInputStream { ks.load(it) }
+    def ksPath = System.getenv('BLOXA_KEYSTORE') ?: ks.getProperty('storeFile')
+    signingConfigs {
+        if (ksPath) {
+            release {
+                storeFile file(ksPath)
+                storePassword System.getenv('BLOXA_KEYSTORE_PASSWORD') ?: ks.getProperty('storePassword')
+                keyAlias System.getenv('BLOXA_KEY_ALIAS') ?: ks.getProperty('keyAlias')
+                keyPassword System.getenv('BLOXA_KEY_PASSWORD') ?: ks.getProperty('keyPassword')
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig ksPath ? signingConfigs.release : signingConfigs.debug
+            if (!ksPath) logger.lifecycle('BLOXA: no release keystore configured - release APK will be signed with the DEBUG key (testing/sideload only).')
         }
     }
 
@@ -63,4 +85,22 @@ android {
 
 dependencies {
     // Intentionally no networking/JSON/auth libraries: that logic lives in the C++ core.
+}
+
+// The BLOXA game player (web/play, runtime bloxa-scene-v1) ships inside the APK as assets/play.
+def playerAssets = layout.buildDirectory.dir('generated/bloxaPlayerAssets')
+tasks.register('copyBloxaPlayer', Copy) {
+    from(rootProject.file('../web/play')) { exclude 'games/**' }
+    into playerAssets.map { it.dir('play') }
+}
+android.sourceSets.main.assets.srcDir(playerAssets)
+tasks.named('preBuild') { dependsOn 'copyBloxaPlayer' }
+
+// Copies the release APK to ../dist/android/BLOXA-Android.apk (git-ignored).
+tasks.register('dist', Copy) {
+    group = 'distribution'
+    description = 'Builds the release APK and copies it to ../dist/android/BLOXA-Android.apk'
+    dependsOn 'assembleRelease'
+    from(layout.buildDirectory.dir('outputs/apk/release')) { include '*.apk'; rename { 'BLOXA-Android.apk' } }
+    into rootProject.file('../dist/android')
 }

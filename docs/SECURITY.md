@@ -34,7 +34,7 @@ staffing and escalation procedures). This codebase implements safety-by-design f
 The first admin must be set by the project owner in the SQL editor:
 ```sql
 update public.account_status set staff_role = 'admin'
-where user_id = (select id from auth.users where email = '<owner email>');
+where user_id = (select id from auth.users where email = '<email-admin-kamu@contoh.com>');
 ```
 After that, admins use `set_staff_role`. Staff cannot moderate themselves; moderators cannot act on staff.
 

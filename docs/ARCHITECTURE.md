@@ -75,14 +75,19 @@ Changing a field = edit the schema + fixture → both test suites fail until bot
      maintained by Android. It does not interpret responses.
   3. `SecureStore.load/save/clear` — C++ → Java, AES-256-GCM with a non-exportable Android Keystore key.
   JSON and bodies cross JNI as `byte[]` (JNI "modified UTF-8" would corrupt emoji).
-* **UI** is Java Views (`ui/MainActivity`), rendering JSON returned by C++. No networking, JSON contract parsing
+* **UI** is programmatic Java Views: `ui/MainActivity` (edge-to-edge shell, bottom navigation, back stack, sheets,
+  toasts, state restore) plus screen classes `AuthScreens`, `PlayScreens`, `StyleScreens`, `SocialScreens`,
+  `AccountScreens`, all rendering JSON returned by C++. The only Java-side I/O besides the JNI glue is downloading
+  game thumbnails for display (`CoverView`). No API networking, JSON contract parsing
   beyond display, or business rules live in Java.
 
 ## Desktop
 
 `desktop/` — Java 17, JavaFX 21, Gradle, Jackson, `java.net.http`. Packages: `app` (composition root),
 `core` (config, errors), `networking`, `authentication`, `serialization`, `models`, `storage` (DPAPI session,
-atomic cache), `services`, `features/avatar`, `ui` (+ `ui/screens`).
+atomic cache), `services`, `features/avatar`, `ui` (shell, auth, design-system components) + `ui/screens`.
+UI is code-built JavaFX styled by one stylesheet; packaged as a self-contained Windows app image (`jpackage`, trimmed
+runtime, JavaFX inside the app JAR) with client config (URL + publishable key only) bundled at build time.
 
 ## Cross-platform consistency & sync
 
@@ -121,12 +126,15 @@ A `.bloxa` file is a ZIP containing `manifest.json` (`shared/contracts/games/gam
   collectibles, timers). Any future scripting will run in a separate, memory-limited WASM sandbox with no
   filesystem/network capabilities and a deterministic API; it requires its own security review before enabling.
   Until then the "Play" buttons are visibly disabled with an explanation — no fake player.
+* **Web player (shipped)**: `web/play/` runs `bloxa-scene-v1` packages in the browser (WebGL), same data-only rules.
+  See [GAME_RUNTIME.md](GAME_RUNTIME.md). First game: `games/operasi-pelabuhan` (FPS).
 
 ## Design system
 
-Tokens (identical on both platforms): background `#0E1320`, surface `#161D2E`/`#1E2740`, border `#2A3552`,
-text `#E8ECF5`/`#9AA6C0`, accent teal `#14B8A6`, secondary coral `#FB7185`, credits gold `#FACC15`, danger
-`#F87171`; 8–12 px radii. Icons are an original 24×24 vector set defined once in `desktop/.../ui/Icons.java` and
-generated into Android vector drawables by `scripts/generate-android-icons.mjs`. Avatars are vector art from the
-shared render spec — no bitmap assets, no emoji icons. Every screen has loading, error-with-retry, empty and
-offline states.
+See **[DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)**. Tokens live once in `shared/design/tokens.json` (near-black charcoal
+`#0A0B0F`, graphite surfaces, electric-violet accent `#7B61FF`, cyan secondary `#22D3EE`) and are enforced on both
+platforms by `DesignTokensTest`. Icons are an original 24×24 vector set defined once in `desktop/.../ui/Icons.java`
+and generated into Android vector drawables; the BLOXA mark is generated for every platform from one geometry.
+Game covers without uploaded art are procedural (same algorithm and seed on Desktop and Android). Avatars render from
+the shared vector spec behind a pluggable `AvatarRenderer` (2D front view today; a 3D backend can replace it without
+touching screens). Every screen has loading, error-with-retry, empty and offline states.

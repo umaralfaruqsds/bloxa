@@ -1,15 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- BLOXA design tokens (same values as desktop/resources/com/bloxa/ui/bloxa.css). -->
+<!-- BLOXA design tokens v2 - GENERATED from shared/design/tokens.json by scripts/generate-android-tokens.mjs. Do not edit. -->
 <resources>
-    <color name="bx_bg">#0E1320</color>
-    <color name="bx_surface">#161D2E</color>
-    <color name="bx_surface_2">#1E2740</color>
-    <color name="bx_border">#2A3552</color>
-    <color name="bx_text">#E8ECF5</color>
-    <color name="bx_text_muted">#9AA6C0</color>
-    <color name="bx_accent">#14B8A6</color>
-    <color name="bx_on_accent">#04201C</color>
-    <color name="bx_accent_2">#FB7185</color>
-    <color name="bx_gold">#FACC15</color>
+    <color name="bx_bg">#0A0B0F</color>
+    <color name="bx_bg_raised">#101218</color>
+    <color name="bx_surface">#15181F</color>
+    <color name="bx_surface_2">#1C2029</color>
+    <color name="bx_surface_3">#252A35</color>
+    <color name="bx_border">#262B36</color>
+    <color name="bx_border_strong">#353B4A</color>
+    <color name="bx_text">#F3F4F7</color>
+    <color name="bx_text_muted">#A0A6B4</color>
+    <color name="bx_text_subtle">#6E7584</color>
+    <color name="bx_accent">#7B61FF</color>
+    <color name="bx_accent_hover">#8F7AFF</color>
+    <color name="bx_accent_pressed">#6548F5</color>
+    <color name="bx_on_accent">#FFFFFF</color>
+    <color name="bx_cyan">#22D3EE</color>
+    <color name="bx_success">#34D399</color>
+    <color name="bx_warning">#FBBF24</color>
     <color name="bx_danger">#F87171</color>
+    <color name="bx_rarity_common">#A0A6B4</color>
+    <color name="bx_rarity_uncommon">#34D399</color>
+    <color name="bx_rarity_rare">#38BDF8</color>
+    <color name="bx_rarity_epic">#A78BFA</color>
+    <color name="bx_rarity_legendary">#FBBF24</color>
 </resources>

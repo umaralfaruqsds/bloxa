@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atur password baru — BLOXA</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0A0B0F">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src https://kccybeynaodahixmjrzw.supabase.co; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <style>
+    :root { --bg:#0A0B0F; --surface:#15181F; --surface-2:#1C2029; --border:#262B36; --border-strong:#353B4A; --text:#F3F4F7; --muted:#A0A6B4;
+            --subtle:#6E7584; --accent:#7B61FF; --accent-hover:#8F7AFF; --success:#34D399; --danger:#F87171; color-scheme: dark; }
+    @media (prefers-color-scheme: light) {
+      :root { --bg:#F4F5F9; --surface:#FFFFFF; --surface-2:#EEF0F5; --border:#DCE0E8; --border-strong:#C5CBD6; --text:#12141A; --muted:#565D6C;
+              --subtle:#7D8494; --accent:#6548F5; --accent-hover:#7B61FF; --success:#0F9F6E; --danger:#D93F3F; color-scheme: light; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--text);
+           font: 15px/1.55 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+    main { width: 100%; max-width: 420px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .06em; font-size: 18px; margin-bottom: 20px; }
+    .brand svg { width: 30px; height: 30px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 28px; }
+    h1 { font-size: 24px; margin: 0 0 6px; }
+    p { margin: 0 0 18px; color: var(--muted); }
+    label { display: block; font-weight: 600; font-size: 14px; margin: 14px 0 6px; }
+    .pw { position: relative; }
+    input { width: 100%; padding: 12px 44px 12px 14px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface-2);
+            color: var(--text); font: inherit; }
+    input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0; color: var(--muted); cursor: pointer;
+           padding: 8px; border-radius: 8px; font: inherit; font-size: 13px; }
+    .eye:focus-visible { outline: 2px solid var(--accent); }
+    ul.rules { list-style: none; padding: 0; margin: 10px 0 0; font-size: 13px; color: var(--subtle); }
+    ul.rules li::before { content: "○ "; }
+    ul.rules li.ok { color: var(--success); }
+    ul.rules li.ok::before { content: "● "; }
+    button.primary { width: 100%; margin-top: 20px; padding: 13px; border: 0; border-radius: 12px; background: var(--accent); color: #fff;
+                     font: inherit; font-weight: 700; cursor: pointer; }
+    button.primary:hover { background: var(--accent-hover); }
+    button.primary:disabled { opacity: .55; cursor: default; }
+    .msg { margin-top: 14px; padding: 12px 14px; border-radius: 12px; font-size: 14px; display: none; }
+    .msg.err { display: block; background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+    .msg.ok { display: block; background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); }
+    [hidden] { display: none !important; }
+    a { color: var(--accent-hover); }
+  </style>
+</head>
+<body>
+<main>
+  <div class="brand">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <polygon points="11,6 19,10.5 11,15 3,10.5" fill="#A996FF"/><polygon points="3,10.5 11,15 11,23 3,18.5" fill="#7B61FF"/>
+      <polygon points="19,10.5 19,18.5 11,23 11,15" fill="#5536E0"/><polygon points="18,1 22,3.25 18,5.5 14,3.25" fill="#7BE7F7"/>
+      <polygon points="14,3.25 18,5.5 18,9.5 14,7.25" fill="#22D3EE"/><polygon points="22,3.25 22,7.25 18,9.5 18,5.5" fill="#0EA5C4"/>
+    </svg>
+    BLOXA
+  </div>
+
+  <div class="card" id="form-card" hidden>
+    <h1>Atur password baru</h1>
+    <p>Buat password baru untuk akun BLOXA-mu. Setelah itu, masuk di aplikasi dengan password baru ini.</p>
+    <form id="form" novalidate>
+      <label for="pw1">Password baru</label>
+      <div class="pw">
+        <input id="pw1" type="password" autocomplete="new-password" required minlength="10" maxlength="72">
+        <button type="button" class="eye" data-for="pw1" aria-label="Tampilkan password">Lihat</button>
+      </div>
+      <ul class="rules" aria-live="polite">
+        <li data-rule="len">Minimal 10 karakter</li>
+        <li data-rule="case">Huruf besar dan huruf kecil</li>
+        <li data-rule="digit">Minimal satu angka</li>
+      </ul>
+      <label for="pw2">Ulangi password baru</label>
+      <div class="pw">
+        <input id="pw2" type="password" autocomplete="new-password" required maxlength="72">
+        <button type="button" class="eye" data-for="pw2" aria-label="Tampilkan password">Lihat</button>
+      </div>
+      <button class="primary" id="save" type="submit">Simpan password baru</button>
+      <div class="msg" id="msg" role="alert"></div>
+    </form>
+  </div>
+
+  <div class="card" id="done-card" hidden>
+    <h1>Password berhasil diganti ✓</h1>
+    <p>Sekarang buka aplikasi BLOXA di komputer, HP, atau tablet, lalu masuk dengan email dan password barumu.</p>
+    <p>Halaman ini boleh ditutup.</p>
+  </div>
+
+  <div class="card" id="bad-card" hidden>
+    <h1 id="bad-title">Link tidak bisa dipakai</h1>
+    <p id="bad-text">Link ini sudah kedaluwarsa atau sudah pernah dipakai. Minta link baru dari aplikasi BLOXA: buka <b>Sign in</b> lalu ketuk <b>Forgot password?</b>. Link hanya berlaku sekali dan sebentar.</p>
+  </div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // Public client settings: project URL + PUBLISHABLE key (safe to ship; RLS protects data). Never a secret/service key.
+  var SUPABASE_URL = "https://kccybeynaodahixmjrzw.supabase.co";
+  var PUBLISHABLE_KEY = "sb_publishable_NzWmY_Q5SpAt5c9vZfx09Q_hQP0MyoN";
+
+  var $ = function (id) { return document.getElementById(id); };
+  function show(id) { ["form-card", "done-card", "bad-card"].forEach(function (c) { $(c).hidden = c !== id; }); }
+
+  // Supabase puts the result in the URL fragment: #access_token=...&type=recovery  or  #error=...&error_code=otp_expired
+  var params = new URLSearchParams(location.hash.replace(/^#/, ""));
+  var token = params.get("access_token");
+  var type = params.get("type");
+  // Remove the token from the address bar and history right away (it must not be shared or bookmarked).
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+
+  if (params.get("error") || params.get("error_code")) {
+    if (params.get("error_code") !== "otp_expired") {
+      $("bad-text").textContent = "Terjadi masalah dengan link ini. Minta link baru dari aplikasi BLOXA: buka Sign in lalu ketuk Forgot password?.";
+    }
+    show("bad-card");
+    return;
+  }
+  if (!token || type !== "recovery") {
+    if (type === "signup" || type === "magiclink") {
+      $("bad-title").textContent = "Email sudah dikonfirmasi ✓";
+      $("bad-text").textContent = "Akunmu sudah aktif. Buka aplikasi BLOXA dan masuk dengan email dan passwordmu.";
+    }
+    show("bad-card");
+    return;
+  }
+  show("form-card");
+
+  function rules(pw) {
+    return { len: pw.length >= 10, "case": /[a-z]/.test(pw) && /[A-Z]/.test(pw), digit: /[0-9]/.test(pw) };
+  }
+  $("pw1").addEventListener("input", function () {
+    var r = rules(this.value);
+    document.querySelectorAll("[data-rule]").forEach(function (li) { li.classList.toggle("ok", r[li.getAttribute("data-rule")]); });
+  });
+  document.querySelectorAll(".eye").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var i = $(b.getAttribute("data-for"));
+      var showPw = i.type === "password";
+      i.type = showPw ? "text" : "password";
+      b.textContent = showPw ? "Sembunyikan" : "Lihat";
+      b.setAttribute("aria-label", showPw ? "Sembunyikan password" : "Tampilkan password");
+    });
+  });
+
+  function fail(text) { var m = $("msg"); m.className = "msg err"; m.textContent = text; }
+
+  $("form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var pw = $("pw1").value, pw2 = $("pw2").value, r = rules(pw);
+    if (!r.len || !r["case"] || !r.digit) return fail("Password belum memenuhi syarat di atas.");
+    if (pw !== pw2) return fail("Kedua password tidak sama.");
+    var btn = $("save");
+    btn.disabled = true; btn.textContent = "Menyimpan…"; $("msg").className = "msg";
+    fetch(SUPABASE_URL + "/auth/v1/user", {
+      method: "PUT",
+      headers: { "apikey": PUBLISHABLE_KEY, "Authorization": "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ password: pw }),
+      credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store"
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (body) { return { ok: res.ok, status: res.status, body: body }; });
+    }).then(function (r) {
+      if (r.ok) {
+        var used = token;
+        token = null;
+        // End this one-time recovery session; the apps sign in fresh with the new password.
+        return fetch(SUPABASE_URL + "/auth/v1/logout?scope=local", { method: "POST",
+          headers: { "apikey": PUBLISHABLE_KEY, "Authorization": "Bearer " + used }, credentials: "omit" })
+          .catch(function () {}).then(function () { show("done-card"); });
+      }
+      var code = (r.body && (r.body.error_code || r.body.code)) || "";
+      if (r.status === 401 || r.status === 403 || code === "session_expired" || code === "bad_jwt") {
+        $("bad-text").textContent = "Waktu link ini sudah habis. Minta link baru dari aplikasi BLOXA (Sign in → Forgot password?).";
+        show("bad-card");
+      } else if (code === "same_password") {
+        fail("Password baru harus berbeda dari password lama.");
+      } else if (code === "weak_password") {
+        fail("Password terlalu lemah. Pakai minimal 10 karakter dengan huruf besar, huruf kecil, dan angka.");
+      } else {
+        fail("Gagal menyimpan password (" + (r.body && (r.body.msg || r.body.message) || ("kode " + r.status)) + "). Coba lagi.");
+      }
+    }).catch(function () {
+      fail("Tidak bisa terhubung ke server. Periksa internetmu lalu coba lagi.");
+    }).then(function () { btn.disabled = false; btn.textContent = "Simpan password baru"; });
+  });
+})();
+</script>
+</body>
+</html>

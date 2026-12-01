@@ -23,17 +23,24 @@ public final class AppServices implements AutoCloseable {
     public final SocialService social;
     public final AvatarService avatars;
     public final DeveloperService developer;
+    public final com.bloxa.services.AdminService admin;
 
     public AppServices(AppConfig config) {
+        this(config, new JdkHttpTransport(), SessionStore.forPlatform(config.dataDir()));
+    }
+
+    /** Injectable transport/session store (automated UI tests use a fixture transport; production never does). */
+    public AppServices(AppConfig config, com.bloxa.networking.HttpTransport transport, SessionStore sessionStore) {
         this.config = config;
-        SupabaseClient client = new SupabaseClient(config, new JdkHttpTransport());
-        this.auth = new AuthService(client, SessionStore.forPlatform(config.dataDir()));
+        SupabaseClient client = new SupabaseClient(config, transport);
+        this.auth = new AuthService(client, sessionStore);
         this.ctx = new ServiceContext(client, auth, new CacheStore(config.dataDir().resolve("cache")));
         this.profiles = new ProfileService(ctx);
         this.games = new GameService(ctx);
         this.social = new SocialService(ctx);
         this.avatars = new AvatarService(ctx);
         this.developer = new DeveloperService(ctx);
+        this.admin = new com.bloxa.services.AdminService(ctx);
     }
 
     /** Signs out and wipes this user's offline cache. */

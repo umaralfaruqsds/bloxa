@@ -70,6 +70,10 @@ json App::handle(const std::string& op, const json& a) {
         auto r = auth_->sign_up(str(a, "email"), str(a, "password"), str(a, "username"), opt_str(a, "display_name"));
         return r == AuthService::SignUpOutcome::SignedIn ? "signed_in" : "confirmation_required";
     }
+    if (op == "auth.check_password") {
+        const std::string problem = AuthService::password_problem(opt_str(a, "password"));
+        return json{{"ok", problem.empty()}, {"message", problem}};
+    }
     if (op == "auth.reset_password") { auth_->request_password_reset(str(a, "email")); return true; }
     if (op == "auth.sign_out") { cache_->clear_user(); auth_->sign_out(); return true; }
 
@@ -96,12 +100,18 @@ json App::handle(const std::string& op, const json& a) {
         const std::string id = str(a, "id");
         auto favs = games_->favorite_ids();
         bool fav = std::find(favs.begin(), favs.end(), id) != favs.end();
-        return json{{"game", games_->game(id)}, {"favorite", fav}};
+        models::Game g = games_->game(id);
+        games_->mark_viewed(g);
+        return json{{"game", g}, {"favorite", fav}};
     }
     if (op == "games.reviews") return games_->reviews(str(a, "game_id"));
     if (op == "games.review") { games_->review(str(a, "game_id"), a.value("rating", 0), opt_str(a, "body")); return true; }
     if (op == "games.favorite") { games_->set_favorite(str(a, "game_id"), a.value("favorite", true)); return true; }
     if (op == "games.library") return loaded(games_->library());
+    if (op == "games.recent") return games_->recently_viewed();
+    if (op == "games.version") return games_->current_version(games_->game(str(a, "game_id")));
+    if (op == "games.package_url") return games_->package_url(games_->game(str(a, "game_id")));
+    if (op == "games.play") { games_->record_play(str(a, "game_id")); return true; }
 
     // ---- social
     if (op == "friends.list") return loaded(social_->friends());
@@ -110,6 +120,16 @@ json App::handle(const std::string& op, const json& a) {
     if (op == "friends.remove") { social_->remove_friend(str(a, "user_id")); return true; }
     if (op == "users.block") { social_->block(str(a, "user_id")); return true; }
     if (op == "users.unblock") { social_->unblock(str(a, "user_id")); return true; }
+    if (op == "users.blocked") {
+        // Enrich with public profiles; a hidden/removed profile still lists so it can be unblocked.
+        json out = json::array();
+        for (const auto& b : social_->blocked()) {
+            json row{{"blocked_id", b.value("blocked_id", "")}, {"created_at", b.value("created_at", "")}, {"profile", nullptr}};
+            try { row["profile"] = profiles_->profile(row["blocked_id"].get<std::string>()); } catch (const BloxaError&) {}
+            out.push_back(row);
+        }
+        return out;
+    }
     if (op == "report.user") return social_->report_user(str(a, "user_id"), str(a, "reason"), opt_str(a, "details"));
     if (op == "report.game") return social_->report_game(str(a, "game_id"), str(a, "reason"), opt_str(a, "details"));
     if (op == "notifications.list") return loaded(social_->notifications());
@@ -118,6 +138,7 @@ json App::handle(const std::string& op, const json& a) {
     // ---- avatar & store
     if (op == "avatar.equipment") return loaded(avatars_->my_equipment());
     if (op == "avatar.inventory") return loaded(avatars_->inventory());
+    if (op == "avatar.render_user") return avatar::to_json(avatar::render(avatars_->equipment_of(str(a, "user_id"))));
     if (op == "avatar.equip") { avatars_->equip(str(a, "item_id")); return true; }
     if (op == "avatar.unequip") { avatars_->unequip(json(str(a, "slot")).get<models::Slot>()); return true; }
     if (op == "avatar.render") {
@@ -135,6 +156,11 @@ json App::handle(const std::string& op, const json& a) {
     if (op == "dev.state") return developer_->state();
     if (op == "dev.apply") { developer_->apply(str(a, "studio_name"), opt_str(a, "about"), opt_str(a, "website")); return true; }
     if (op == "dev.games") return developer_->my_games();
+    if (op == "dev.versions") return developer_->versions(str(a, "game_id"));
+    if (op == "dev.stats") return developer_->stats(str(a, "game_id"));
+
+    // ---- application
+    if (op == "app.clear_cache") { cache_->clear_user(); return true; }
 
     throw BloxaError("VALIDATION_FAILED", "Unknown operation: " + op);
 }

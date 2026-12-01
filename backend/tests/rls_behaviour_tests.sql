@@ -94,13 +94,10 @@ begin
     raise exception 'TESTFAIL: developer_permissions must not be client-writable';
   exception when insufficient_privilege then n := n + 1; end;
 
-  begin
-    insert into public.games (title) values ('Sneaky Game');
-    raise exception 'TESTFAIL: non-developer must not create games';
-  exception when others then
-    if sqlerrm like 'TESTFAIL%' then raise; end if;
-    assert sqlerrm = 'FORBIDDEN', 'A: non-developer game insert -> FORBIDDEN, got ' || sqlerrm; n := n + 1;
-  end;
+  -- migration 0012: every account gets creator access (limit 100) at signup, no application needed
+  assert (select can_publish and can_upload_assets and max_games = 100 from public.developer_permissions where user_id = a),
+    'A: automatic creator access with a 100-game limit'; n := n + 1;
+  assert (select application_status from public.developer_profiles where user_id = a) = 'approved', 'A: creator profile approved'; n := n + 1;
 
   begin
     perform public.grant_reward(a, 'daily_login', 'self-grant-0001');
@@ -197,16 +194,14 @@ begin
   assert (select count(*) from public.blocked_users) = 0, 'social: A cannot see B''s block list'; n := n + 1;
 
   -- ===== developer program & publishing =====================================================
-  v_json := public.apply_for_developer('Alpha Studio', 'We make obbies.', 'https://alpha.example');
-  assert v_json ->> 'application_status' = 'pending', 'dev: application pending'; n := n + 1;
-  reset role;
-  perform set_config('request.jwt.claims', json_build_object('sub', s, 'role', 'authenticated')::text, true);
-  set local role authenticated;
-  perform public.review_developer_application(a, true, 'Welcome');
-  reset role;
-  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
-  set local role authenticated;
-  assert (select can_publish from public.developer_permissions where user_id = a), 'dev: approved -> can_publish'; n := n + 1;
+  begin
+    perform public.apply_for_developer('Alpha Studio', 'We make obbies.', 'https://alpha.example');
+    raise exception 'TESTFAIL: creators do not need to apply';
+  exception when others then
+    if sqlerrm like 'TESTFAIL%' then raise; end if;
+    assert sqlerrm = 'CONFLICT', 'dev: apply when already a creator -> CONFLICT, got ' || sqlerrm; n := n + 1;
+  end;
+  assert (select can_publish from public.developer_permissions where user_id = a), 'dev: creator can_publish'; n := n + 1;
 
   insert into public.games (title, description, category_id)
   values ('Sky Obby', 'Jump across floating islands.', (select id from public.game_categories where slug = 'obby'))

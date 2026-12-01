@@ -159,4 +159,25 @@ public final class DeveloperService {
             throw new IllegalStateException(e);
         }
     }
+
+    /** "" -> 1.0.0, "1" -> 1.0.0, "1.2" -> 1.2.0, "v1.2.3" -> 1.2.3; null if it is not a version number. */
+    public static String normalizeVersion(String raw) {
+        String t = raw == null ? "" : raw.strip();
+        if (t.startsWith("v") || t.startsWith("V")) t = t.substring(1);
+        if (t.isEmpty()) return "1.0.0";
+        if (!t.matches("\\d{1,4}(\\.\\d{1,4}){0,2}")) return null;
+        String[] p = t.split("\\.");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 3; i++) {
+            if (i > 0) sb.append('.');
+            sb.append(i < p.length ? Integer.parseInt(p[i]) : 0);
+        }
+        return sb.toString();
+    }
+
+    /** Suggested label for the next submission (1.0.0 -> 1.0.1). */
+    public static String nextVersion(String v) {
+        String[] p = v.split("\\.");
+        return p[0] + "." + p[1] + "." + Math.min(9999, Integer.parseInt(p[2]) + 1);
+    }
 }

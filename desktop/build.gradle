@@ -42,6 +42,11 @@ processResources {
         into 'contracts'
         exclude 'fixtures/**'
     }
+    // The BLOXA game player (runtime bloxa-scene-v1), served on loopback by features.play.GamePlayer.
+    from("${rootDir}/../web/play") {
+        into 'com/bloxa/play'
+        exclude 'games/**'
+    }
 }
 processTestResources {
     from("${rootDir}/../shared/contracts") { into 'contracts' }
@@ -58,8 +63,22 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 test {
-    useJUnitPlatform()
+    useJUnitPlatform { excludeTags 'screenshots' }
     testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat 'full' }
+}
+
+// Off-screen UI screenshots: renders every screen against contract fixtures (no window is shown).
+// Needs an OS graphics pipeline (Windows/macOS desktop), so it is not part of `test`.
+tasks.register('screenshots', Test) {
+    group = 'verification'
+    description = 'Renders every screen off-screen against contract fixtures; PNGs in build/screenshots'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'screenshots' }
+    systemProperty 'bloxa.screenshots', layout.buildDirectory.dir('screenshots').get().asFile.absolutePath
+    if (project.findProperty('prismOrder')) systemProperty 'prism.order', project.findProperty('prismOrder')  // e.g. sw on CI
+    testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat 'full'; showStandardStreams = false }
+    outputs.upToDateWhen { false }
 }
 
 // Self-contained runnable JAR (includes JavaFX for the build platform).
@@ -75,3 +94,5 @@ tasks.register('fatJar', Jar) {
         exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'module-info.class'
     }
 }
+
+apply from: 'packaging.gradle'

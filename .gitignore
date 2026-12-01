@@ -9,6 +9,7 @@ supabase/.temp/
 backend/supabase/.temp/
 backend/supabase/.branches/
 *.keystore
+keystore.properties
 *.jks
 service_role*
 **/secrets/**
@@ -33,3 +34,9 @@ cmake-build-*/
 .DS_Store
 Thumbs.db
 node_modules/
+
+# ---- Distribution output ----
+dist/
+
+# download site build output (scripts/build-web.ps1)
+web/downloads/

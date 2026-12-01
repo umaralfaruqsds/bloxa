@@ -97,6 +97,43 @@ public final class SupabaseClient {
         executeRaw(r, bytes, h, true);
     }
 
+    /**
+     * Downloads a private Storage object as raw bytes (RLS decides access: game packages are readable only for
+     * approved versions of published games, the owner, or staff). Binary-safe, unlike {@link #execute}.
+     */
+    public byte[] download(String bucket, String path, int maxBytes) {
+        for (int attempt = 0; attempt < 2; attempt++) {
+            Optional<String> token = tokens.accessToken();
+            java.net.http.HttpRequest.Builder b = java.net.http.HttpRequest.newBuilder(
+                            URI.create(config.supabaseUrl() + "/storage/v1/object/authenticated/" + bucket + "/" + path))
+                    .timeout(java.time.Duration.ofSeconds(60))
+                    .header("apikey", config.publishableKey())
+                    .header("X-Client-Info", "bloxa-desktop/2.0.0")
+                    .GET();
+            token.ifPresent(t -> b.header("Authorization", "Bearer " + t));
+            try {
+                java.net.http.HttpResponse<byte[]> resp = DOWNLOADER.send(b.build(), java.net.http.HttpResponse.BodyHandlers.ofByteArray());
+                if (resp.statusCode() < 400) {
+                    if (resp.body().length > maxBytes) throw new BloxaException("INVALID_PACKAGE", "The download is too large.");
+                    return resp.body();
+                }
+                BloxaException err = errors.fromResponse(resp.statusCode(), new String(resp.body(), StandardCharsets.UTF_8));
+                if (attempt == 0 && token.isPresent() && (err.isAuthFailure() || resp.statusCode() == 400)
+                        && tokens.refreshAfterRejection(token.get())) continue;
+                throw err;
+            } catch (IOException e) {
+                throw errors.transportFailure(e);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw errors.transportFailure(e);
+            }
+        }
+        throw new BloxaException("SESSION_EXPIRED", "Please sign in again.");
+    }
+
+    private static final java.net.http.HttpClient DOWNLOADER = java.net.http.HttpClient.newBuilder()
+            .connectTimeout(java.time.Duration.ofSeconds(15)).followRedirects(java.net.http.HttpClient.Redirect.NORMAL).build();
+
     public String publicObjectUrl(String bucket, String path) {
         return config.supabaseUrl() + "/storage/v1/object/public/" + bucket + "/" + path;
     }

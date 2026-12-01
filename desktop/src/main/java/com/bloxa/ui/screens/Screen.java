@@ -2,99 +2,133 @@ package com.bloxa.ui.screens;
 
 import com.bloxa.app.AppServices;
 import com.bloxa.models.Games;
+import com.bloxa.ui.Covers;
 import com.bloxa.ui.Fx;
 import com.bloxa.ui.Icons;
+import com.bloxa.ui.Motion;
 import com.bloxa.ui.Navigator;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
+import javafx.scene.input.KeyCode;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
-import javafx.scene.paint.CycleMethod;
-import javafx.scene.paint.LinearGradient;
-import javafx.scene.paint.Stop;
-import javafx.scene.shape.Rectangle;
 
-/** Base for full-page screens: scrollable column with a title row. */
+import java.util.List;
+import java.util.Locale;
+
+/** Base for full-page screens: scrollable, width-capped column with a title row. */
 abstract class Screen extends ScrollPane {
     protected final AppServices app;
     protected final Navigator nav;
-    protected final VBox body = new VBox(20);
+    protected final VBox body = new VBox(24);
+    protected final HBox header;
+    private final Label subtitle = Fx.label("", "muted");
 
     Screen(AppServices app, Navigator nav, String title, Node... headerActions) {
         this.app = app;
         this.nav = nav;
-        HBox header = new HBox(12, Fx.label(title, "h1"), Fx.spacer());
+        subtitle.setVisible(false);
+        subtitle.setManaged(false);
+        header = new HBox(12, new VBox(4, Fx.label(title, "h1"), subtitle), Fx.spacer());
         header.getChildren().addAll(headerActions);
-        header.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        VBox column = new VBox(20, header, body);
+        header.setAlignment(Pos.CENTER_LEFT);
+        VBox column = new VBox(24, header, body);
         column.getStyleClass().add("content");
-        column.setMaxWidth(1200);
-        setContent(column);
+        column.setMaxWidth(1320);
+        HBox center = new HBox(column);
+        center.setAlignment(Pos.TOP_CENTER);
+        HBox.setHgrow(column, javafx.scene.layout.Priority.ALWAYS);
+        setContent(center);
         setFitToWidth(true);
         setHbarPolicy(ScrollBarPolicy.NEVER);
+        // smoother wheel scrolling: larger, consistent steps
+        center.setOnScroll(e -> {
+            double h = center.getHeight() - getViewportBounds().getHeight();
+            if (h > 0) setVvalue(getVvalue() - e.getDeltaY() * 1.6 / h);
+            e.consume();
+        });
     }
 
-    static String statusClass(Games.GameStatus s) { return "status-" + s.name().toLowerCase(java.util.Locale.ROOT); }
+    protected void setSubtitle(String text) {
+        subtitle.setText(text);
+        subtitle.setVisible(text != null && !text.isBlank());
+        subtitle.setManaged(subtitle.isVisible());
+    }
+
+    // ------------------------------------------------------------------ shared game components
+
+    static String statusClass(Games.GameStatus s) { return "status-" + s.name().toLowerCase(Locale.ROOT); }
 
     static Label statusPill(Games.GameStatus s) {
-        Label l = Fx.label(s.name().charAt(0) + s.name().substring(1).toLowerCase(java.util.Locale.ROOT), "status-pill", statusClass(s));
-        return l;
+        return Fx.label(Fx.cap(s.name()), "status-pill", statusClass(s));
     }
 
-    /** Thumbnail image, or an original generated cover (gradient + initial) when none is set. */
-    static Node thumbnail(Games.Game g, double w, double h) {
-        if (g.thumbnailUrl() != null) {
-            ImageView iv = new ImageView(new Image(g.thumbnailUrl(), w, h, false, true, true));
-            iv.setFitWidth(w);
-            iv.setFitHeight(h);
-            Rectangle clip = new Rectangle(w, h);
-            clip.setArcWidth(16);
-            clip.setArcHeight(16);
-            iv.setClip(clip);
-            return iv;
-        }
-        int hash = Math.abs(g.id().hashCode());
-        Color a = Color.hsb(hash % 360, 0.55, 0.55);
-        Color b = Color.hsb((hash / 7) % 360, 0.65, 0.35);
-        Rectangle r = new Rectangle(w, h, new LinearGradient(0, 0, 1, 1, true, CycleMethod.NO_CYCLE, new Stop(0, a), new Stop(1, b)));
-        r.setArcWidth(16);
-        r.setArcHeight(16);
-        Label initial = new Label(g.title().substring(0, 1).toUpperCase(java.util.Locale.ROOT));
-        initial.setStyle("-fx-font-size: " + (h * 0.4) + "px; -fx-font-weight: 800; -fx-text-fill: rgba(255,255,255,0.85);");
-        return new StackPane(r, initial);
-    }
+    static Node thumbnail(Games.Game g, double w, double h) { return Covers.of(g, w, h, 10, false); }
 
+    static final double CARD_W = 232, CARD_THUMB_H = 130;
+
+    /** Standard game card: artwork, title, developer, stats. Keyboard-activatable. */
     static Node gameCard(Games.Game g, Navigator nav) {
         Label title = Fx.label(g.title(), "h3");
-        title.setMaxWidth(196);
-        Label dev = Fx.label(g.developer() != null ? "by " + g.developer().displayName() : " ", "muted", "small");
+        title.setMaxWidth(CARD_W - 24);
+        Label dev = Fx.label(g.developer() != null ? g.developer().displayName() : "Independent", "small", "muted");
         HBox stats = Fx.hbox(12,
-                Fx.hbox(4, Icons.icon(Icons.PLAY, 12), Fx.label(compact(g.playCount()), "muted", "small")),
-                Fx.hbox(4, Icons.icon(Icons.HEART, 12), Fx.label(compact(g.favoriteCount()), "muted", "small")),
-                Fx.hbox(4, Icons.icon(Icons.STAR, 12), Fx.label(g.ratingAvg() == null ? "–" : g.ratingAvg().toPlainString(), "muted", "small")));
+                stat(Icons.PLAY, Fx.compact(g.playCount())),
+                stat(Icons.HEART, Fx.compact(g.favoriteCount())),
+                stat(Icons.STAR, g.ratingAvg() == null ? "New" : g.ratingAvg().setScale(1, java.math.RoundingMode.HALF_UP).toPlainString()));
         VBox meta = new VBox(4, title, dev, stats);
         meta.getStyleClass().add("meta");
-        VBox card = new VBox(thumbnail(g, 220, 124), meta);
-        card.getStyleClass().addAll("card", "clickable", "game-card");
-        card.setOnMouseClicked(e -> nav.openGame(g.id()));
+        VBox card = new VBox(Covers.of(g, CARD_W, CARD_THUMB_H, 14, true), meta);
+        card.getStyleClass().add("game-card");
+        card.setPrefWidth(CARD_W);
+        card.setMaxWidth(CARD_W);
+        activatable(card, () -> nav.openGame(g.id()), "Open " + g.title());
+        Motion.hoverLift(card);
         return card;
     }
 
-    static String compact(long n) {
-        if (n >= 1_000_000) return String.format("%.1fM", n / 1_000_000.0);
-        if (n >= 1_000) return String.format("%.1fK", n / 1_000.0);
-        return Long.toString(n);
+    static HBox stat(String icon, String text) {
+        HBox h = Fx.hbox(4, Icons.icon(icon, 12), Fx.label(text, "small", "subtle"));
+        h.getChildren().get(0).setStyle("-fx-opacity: 0.7;");
+        return h;
+    }
+
+    /** Makes a node clickable and keyboard-activatable (Enter/Space) with an accessible name. */
+    static void activatable(Node n, Runnable action, String accessibleName) {
+        n.setFocusTraversable(true);
+        n.setAccessibleText(accessibleName);
+        n.setAccessibleRole(javafx.scene.AccessibleRole.BUTTON);
+        n.setOnMouseClicked(e -> action.run());
+        n.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.ENTER || e.getCode() == KeyCode.SPACE) action.run(); });
+    }
+
+    /** Wrapping, responsive grid of cards. */
+    static FlowPane grid(List<? extends Node> cards) {
+        FlowPane grid = new FlowPane(18, 18);
+        grid.getChildren().setAll(cards);
+        return grid;
+    }
+
+    /** Horizontally scrolling rail of cards (scrollbar, drag-to-pan, Shift+wheel). */
+    static Node rail(List<? extends Node> cards) {
+        HBox row = new HBox(18);
+        row.getChildren().setAll(cards);
+        row.setPadding(new Insets(4, 2, 10, 2));
+        ScrollPane sp = new ScrollPane(row);
+        sp.setVbarPolicy(ScrollBarPolicy.NEVER);
+        sp.setHbarPolicy(ScrollBarPolicy.AS_NEEDED);
+        sp.setFitToHeight(true);
+        sp.setPannable(true);
+        return sp;
     }
 
     static VBox section(String title, Node content) {
-        VBox v = new VBox(12, Fx.label(title, "h2"), content);
-        v.setPadding(new Insets(4, 0, 0, 0));
-        return v;
+        return new VBox(14, Fx.label(title, "h2"), content);
     }
+
+    static String compact(long n) { return Fx.compact(n); }
 }

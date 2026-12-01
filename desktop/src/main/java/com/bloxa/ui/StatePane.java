@@ -17,29 +17,41 @@ public final class StatePane extends StackPane {
 
     public void showLoading() {
         ProgressIndicator p = new ProgressIndicator();
-        p.setMaxSize(42, 42);
+        p.setMaxSize(36, 36);
         VBox box = new VBox(p, Fx.label("Loading…", "muted"));
         box.getStyleClass().add("state-box");
+        box.setAccessibleText("Loading");
         getChildren().setAll(box);
     }
 
     public void showError(BloxaException e) {
-        Button again = Fx.button("Try again", null, "primary");
+        Button again = Fx.button("Try again", Icons.ROTATE, "primary");
         again.setOnAction(x -> { showLoading(); retry.run(); });
-        VBox box = new VBox(Icons.icon(e.isOffline() ? Icons.OFFLINE : Icons.CLOSE, 36),
+        VBox box = new VBox(icon(e.isOffline() ? Icons.OFFLINE : Icons.INFO),
                 Fx.label(e.isOffline() ? "You're offline" : "Something went wrong", "h3"),
-                Fx.label(e.getMessage(), "muted"));
+                Fx.wrap(e.getMessage(), "muted"));
         if (e.isRetryable() || e.isOffline()) box.getChildren().add(again);
         box.getStyleClass().add("state-box");
         getChildren().setAll(box);
+        Motion.fadeIn(box);
     }
 
     public void showEmpty(String iconPath, String title, String detail, Node action) {
-        VBox box = new VBox(Icons.icon(iconPath, 40), Fx.label(title, "h3"), Fx.label(detail, "muted"));
+        VBox box = new VBox(icon(iconPath), Fx.label(title, "h3"), Fx.wrap(detail, "muted"));
         if (action != null) box.getChildren().add(action);
         box.getStyleClass().add("state-box");
         getChildren().setAll(box);
+        Motion.fadeIn(box);
     }
 
-    public void showContent(Node content) { getChildren().setAll(content); }
+    private static Node icon(String path) {
+        StackPane s = new StackPane(Icons.icon(path, 30));
+        s.getStyleClass().add("state-icon");
+        return s;
+    }
+
+    public void showContent(Node content) {
+        getChildren().setAll(content);
+        Motion.fadeIn(content);
+    }
 }

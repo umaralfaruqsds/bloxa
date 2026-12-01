@@ -1,5 +1,6 @@
 #include "core/authentication/auth_service.hpp"
 
+#include <cctype>
 #include <regex>
 
 #include "core/error_handling/error_mapper.hpp"
@@ -80,6 +81,7 @@ bool AuthService::restore() {
 AuthService::SignUpOutcome AuthService::sign_up(const std::string& email, const std::string& password,
                                                 const std::string& username, const std::string& display_name) {
     validate_credentials(email, password);
+    if (auto problem = password_problem(password); !problem.empty()) throw BloxaError("VALIDATION_FAILED", problem);
     if (!std::regex_match(username, kUsername)) {
         throw BloxaError("VALIDATION_FAILED", "Usernames are 3-20 letters, numbers or underscores.");
     }
@@ -191,6 +193,22 @@ void AuthService::notify() {
         signed_in = session_.has_value();
     }
     for (auto& l : copy) l(signed_in);
+}
+
+}  // namespace bloxa
+
+namespace bloxa {
+
+std::string AuthService::password_problem(const std::string& password) {
+    if (password.size() < kPasswordMin) return "Passwords need at least 10 characters.";
+    bool lower = false, upper = false, digit = false;
+    for (unsigned char c : password) {
+        lower |= std::islower(c) != 0;
+        upper |= std::isupper(c) != 0;
+        digit |= std::isdigit(c) != 0;
+    }
+    if (!lower || !upper || !digit) return "Use upper- and lower-case letters and at least one number.";
+    return "";
 }
 
 }  // namespace bloxa

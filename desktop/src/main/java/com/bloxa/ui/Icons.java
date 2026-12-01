@@ -35,6 +35,37 @@ public final class Icons {
     public static final String CHECK = "M9.5 16.2 L4.8 11.5 L3 13.3 L9.5 19.8 L21 8.3 L19.2 6.5 Z";
     public static final String CLOSE = "M5.6 4.2 L12 10.6 L18.4 4.2 L19.8 5.6 L13.4 12 L19.8 18.4 L18.4 19.8 L12 13.4 L5.6 19.8 L4.2 18.4 L10.6 12 L4.2 5.6 Z";
     public static final String OFFLINE = "M2.1 3.5 L3.5 2.1 L21.9 20.5 L20.5 21.9 L15.9 17.3 C15 18 13.6 18.5 12 18.5 L12 21 L12 18.5 Z M12 4 C15.8 4 19.3 5.5 22 8 L20.3 9.7 C18.1 7.7 15.2 6.5 12 6.5 C11.2 6.5 10.4 6.6 9.7 6.7 L7.6 4.6 C9 4.2 10.5 4 12 4 Z M12 9.5 C14 9.5 15.8 10.2 17.2 11.4 L15.5 13.1 C14.6 12.4 13.6 12 12.5 12 Z";
+    public static final String EYE = "M12 4.5 C6.8 4.5 2.6 7.9 1 12 C2.6 16.1 6.8 19.5 12 19.5 C17.2 19.5 21.4 16.1 23 12 C21.4 7.9 17.2 4.5 12 4.5 Z M12 7 C15.9 7 19 9.3 20.4 12 C19 14.7 15.9 17 12 17 C8.1 17 5 14.7 3.6 12 C5 9.3 8.1 7 12 7 Z M12 8.8 A3.2 3.2 0 1 0 12.01 8.8 Z";
+    public static final String EYE_OFF = "M12 4.5 C6.8 4.5 2.6 7.9 1 12 C2.6 16.1 6.8 19.5 12 19.5 C17.2 19.5 21.4 16.1 23 12 C21.4 7.9 17.2 4.5 12 4.5 Z M12 7 C15.9 7 19 9.3 20.4 12 C19 14.7 15.9 17 12 17 C8.1 17 5 14.7 3.6 12 C5 9.3 8.1 7 12 7 Z M2 3.3 L20.7 22 L22 20.7 L3.3 2 Z";
+    public static final String ARROW_LEFT = "M11 5 L12.4 6.4 L7.8 11 H20 V13 H7.8 L12.4 17.6 L11 19 L4 12 Z";
+    public static final String CHEVRON_RIGHT = "M9 5.6 L10.4 4.2 L18.2 12 L10.4 19.8 L9 18.4 L15.4 12 Z";
+    public static final String CHEVRON_DOWN = "M5.6 8.6 L4.2 10 L12 17.8 L19.8 10 L18.4 8.6 L12 15 Z";
+    public static final String INVENTORY = "M9 2.5 H15 V5 H18 C19.7 5 21 6.3 21 8 V20 C21 21.1 20.1 22 19 22 H5 C3.9 22 3 21.1 3 20 V8 C3 6.3 4.3 5 6 5 H9 Z M10.5 4 V5 H13.5 V4 Z M7 11 V13 H17 V11 Z";
+    public static final String CLOCK = "M12 2 A10 10 0 1 1 11.99 2 Z M12 4.5 A7.5 7.5 0 1 0 12.01 4.5 Z M11 7 H13 V11.6 L16.2 14.8 L14.8 16.2 L11 12.4 Z";
+    public static final String GRID = "M3 3 H10 V10 H3 Z M14 3 H21 V10 H14 Z M3 14 H10 V21 H3 Z M14 14 H21 V21 H14 Z";
+    public static final String ROTATE = "M12 4 C14.6 4 16.9 5.3 18.3 7.2 L20.5 5 V11 H14.5 L16.9 8.6 C15.8 7.1 14 6.2 12 6.2 C8.6 6.2 5.9 8.9 5.9 12.2 C5.9 15.5 8.6 18.2 12 18.2 C14.6 18.2 16.8 16.6 17.6 14.3 L19.8 14.9 C18.7 18.1 15.6 20.4 12 20.4 C7.4 20.4 3.7 16.7 3.7 12.2 C3.7 7.7 7.4 4 12 4 Z";
+    public static final String MAIL = "M2 5 H22 V19 H2 Z M4.2 7 L12 12.4 L19.8 7 Z";
+    public static final String LOCK = "M7 10 V7.5 C7 4.7 9.2 2.5 12 2.5 C14.8 2.5 17 4.7 17 7.5 V10 H19 V22 H5 V10 Z M9.5 10 H14.5 V7.5 C14.5 6.1 13.4 5 12 5 C10.6 5 9.5 6.1 9.5 7.5 Z";
+    public static final String BLOCK = "M12 2 A10 10 0 1 1 11.99 2 Z M12 4.5 A7.5 7.5 0 1 0 12.01 4.5 Z M5.3 7 L7 5.3 L18.7 17 L17 18.7 Z";
+    public static final String MONITOR = "M2 4 H22 V17 H14 V19 H17 V21 H7 V19 H10 V17 H2 Z M4 6 V15 H20 V6 Z";
+    public static final String PHONE = "M7 1.5 H17 C18.1 1.5 19 2.4 19 3.5 V20.5 C19 21.6 18.1 22.5 17 22.5 H7 C5.9 22.5 5 21.6 5 20.5 V3.5 C5 2.4 5.9 1.5 7 1.5 Z M7 4.5 V18 H17 V4.5 Z M11 19.2 V21 H13 V19.2 Z";
+    public static final String SPARKLE = "M12 2 L14 10 L22 12 L14 14 L12 22 L10 14 L2 12 L10 10 Z";
+    public static final String FIRE = "M12 2 C13 6 18 8 18 14 C18 18.4 15.3 22 12 22 C8.7 22 6 18.4 6 14 C6 11 7.5 9 9 7.5 C9 10 10 11.5 11.5 12 C11 8 11 5 12 2 Z";
+    public static final String MENU = "M3 5 H21 V7.5 H3 Z M3 10.75 H21 V13.25 H3 Z M3 16.5 H21 V19 H3 Z";
+    public static final String INFO = "M12 2 A10 10 0 1 1 11.99 2 Z M12 4.5 A7.5 7.5 0 1 0 12.01 4.5 Z M11 10.5 H13 V17 H11 Z M11 7 H13 V9 H11 Z";
+    public static final String EDIT = "M3 17.2 V21 H6.8 L18 9.8 L14.2 6 Z M20.7 7.1 C21.1 6.7 21.1 6.1 20.7 5.7 L18.3 3.3 C17.9 2.9 17.3 2.9 16.9 3.3 L15.3 4.9 L19.1 8.7 Z";
+    public static final String MOUNTAIN = "M2 20 L9 8 L13 14 L16 10 L22 20 Z";
+    public static final String PUZZLE = "M4 4 H10 C10 2.3 11.3 1.5 12 1.5 C12.7 1.5 14 2.3 14 4 H20 V10 C21.7 10 22.5 11.3 22.5 12 C22.5 12.7 21.7 14 20 14 V20 H4 Z";
+    public static final String PALETTE = "M12 2 C6.5 2 2 6.1 2 11.5 C2 16.2 5.8 20 10.5 20 H12 C13.1 20 13.6 19.2 13.2 18.3 C12.8 17.4 13.4 16.5 14.4 16.5 H16.5 C19.5 16.5 22 14 22 11 C22 6 17.5 2 12 2 Z M7.5 8.5 A1.6 1.6 0 1 1 7.51 8.5 Z M11.5 5.6 A1.6 1.6 0 1 1 11.51 5.6 Z M16 8 A1.6 1.6 0 1 1 16.01 8 Z";
+    public static final String TROPHY = "M6 2 H18 V4 H22 V7 C22 9.8 19.9 12 17.3 12.4 C16.5 14.2 14.9 15.5 13 15.9 V18 H17 V21 H7 V18 H11 V15.9 C9.1 15.5 7.5 14.2 6.7 12.4 C4.1 12 2 9.8 2 7 V4 H6 Z M4 6 V7 C4 8.4 5 9.6 6.2 9.9 C6.1 9.3 6 8.7 6 8 V6 Z M18 6 V8 C18 8.7 17.9 9.3 17.8 9.9 C19 9.6 20 8.4 20 7 V6 Z";
+    public static final String HISTORY = "M13 3 C17.97 3 22 7.03 22 12 C22 16.97 17.97 21 13 21 C10.4 21 8.1 19.9 6.5 18.2 L8.1 16.8 C9.3 18.1 11.1 18.9 13 18.9 C16.8 18.9 19.9 15.8 19.9 12 C19.9 8.2 16.8 5.1 13 5.1 C9.4 5.1 6.4 7.9 6.1 11.4 H9 L5 15.5 L1 11.4 H4 C4.3 6.7 8.2 3 13 3 Z M12 7.5 H14 V11.6 L17 13.4 L16 15.1 L12 12.7 Z";
+    public static final String SLOT_HAT = "M4 16 C4 10 7.6 5 12 5 C16.4 5 20 10 20 16 Z M2 17 H22 V19.5 H2 Z";
+    public static final String SLOT_HAIR = "M4 13 C4 7 7.5 3 12 3 C16.5 3 20 7 20 13 V16 H17.5 V11 C15 11 12 9.5 11 7.5 C10 9.5 8.5 11 6.5 11 V16 H4 Z";
+    public static final String SLOT_FACE = "M12 2 A10 10 0 1 1 11.99 2 Z M12 4.5 A7.5 7.5 0 1 0 12.01 4.5 Z M8 8.5 H10 V11 H8 Z M14 8.5 H16 V11 H14 Z M7.5 13.5 H16.5 C16 16 14.2 17.5 12 17.5 C9.8 17.5 8 16 7.5 13.5 Z";
+    public static final String SLOT_SHIRT = "M8 3 L4 5 L2 10 L5.5 11.5 L6 9.5 V21 H18 V9.5 L18.5 11.5 L22 10 L20 5 L16 3 C15.5 4.7 13.9 6 12 6 C10.1 6 8.5 4.7 8 3 Z";
+    public static final String SLOT_PANTS = "M6 2 H18 L19.5 22 H14.5 L12 9 L9.5 22 H4.5 Z";
+    public static final String SLOT_SHOES = "M2 14 L3 7 H8 L10 11 C13 12 18 12.5 20 13.5 C21.4 14.2 22 15.5 22 17 V18 H2 Z";
+    public static final String SLOT_BACK = "M7 3 H17 L20 21 L12 18.5 L4 21 Z";
 
     public static Node icon(String path, double size) {
         SVGPath p = new SVGPath();

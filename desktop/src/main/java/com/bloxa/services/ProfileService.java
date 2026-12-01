@@ -27,8 +27,16 @@ public final class ProfileService {
         return ctx.async(() -> first(ctx.client().call(Endpoints.Route.of(Endpoints.PROFILE_BY_ID).with("id", id), null, PROFILES)));
     }
 
-    public CompletableFuture<Profiles.Profile> profileByUsername(String username) {
-        return ctx.async(() -> ctx.client().call(Endpoints.Route.of(Endpoints.PROFILE_BY_USERNAME).with("username", username), null, PROFILES)
+    private static final java.util.regex.Pattern USERNAME = java.util.regex.Pattern.compile("^[A-Za-z0-9_]{3,20}$");
+
+    public CompletableFuture<Profiles.Profile> profileByUsername(String rawUsername) {
+        String username = rawUsername == null ? "" : rawUsername.strip();
+        // Same rule as the database; anything else can never match, and wildcards ('*', '%') must never reach ilike.
+        if (!USERNAME.matcher(username).matches()) {
+            return CompletableFuture.failedFuture(new BloxaException("NOT_FOUND", "No player with that username."));
+        }
+        // '_' is a single-character wildcard in ILIKE: escape it so "U_dev" cannot match "UXdev".
+        return ctx.async(() -> ctx.client().call(Endpoints.Route.of(Endpoints.PROFILE_BY_USERNAME).with("username", Endpoints.likeLiteral(username)), null, PROFILES)
                 .stream().filter(p -> p.username().equalsIgnoreCase(username)).findFirst()
                 .orElseThrow(() -> new BloxaException("NOT_FOUND", "No player with that username.")));
     }
