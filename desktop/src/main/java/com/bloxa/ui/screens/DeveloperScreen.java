@@ -114,7 +114,9 @@ public final class DeveloperScreen extends Screen {
                 VBox meta = new VBox(4, Fx.label(g.title(), "h3"), Fx.label(Fx.compact(g.playCount()) + " plays · " + g.favoriteCount() + " favorites"
                         + (g.updatedAt() != null ? " · updated " + g.updatedAt().format(DateTimeFormatter.ofPattern("d MMM")) : ""), "small", "muted"));
                 HBox.setHgrow(meta, Priority.ALWAYS);
-                HBox row = Fx.hbox(16, Covers.of(g, 112, 63, 10, false), meta, statusPill(g.status()), edit, open);
+                Button del = Fx.button("Hapus", null, "ghost");
+                del.setOnAction(e -> deleteGameModal(g));
+                HBox row = Fx.hbox(16, Covers.of(g, 112, 63, 10, false), meta, statusPill(g.status()), edit, open, del);
                 row.getStyleClass().add("list-row");
                 list.getChildren().add(row);
             }
@@ -123,6 +125,28 @@ public final class DeveloperScreen extends Screen {
                     Fx.hbox(12, Fx.iconCircle(Icons.CODE, 44, "accent"), new VBox(2, Fx.label(studio, "h2"), Fx.tag("Creator — no developer application needed", "success"))),
                     tiles, studioCard, Fx.hbox(10, Fx.label("Your games", "h2"), Fx.spacer(), create), gamesArea));
         }, state::showError);
+    }
+
+    /** Delete confirmation: the creator must type the exact title (protects against accidental clicks). */
+    private void deleteGameModal(Games.Game g) {
+        javafx.scene.control.TextField typed = new javafx.scene.control.TextField();
+        typed.setPromptText(g.title());
+        javafx.scene.control.Label err = Fx.label("", "field-error");
+        Button cancel = Fx.button("Batal", null, "ghost");
+        Button ok = Fx.button("Hapus selamanya", null, "danger");
+        ok.setDisable(true);
+        typed.textProperty().addListener((o, a, b) -> ok.setDisable(!b.strip().equals(g.title().strip())));
+        javafx.scene.control.Label name = Fx.label(g.title(), "h3");
+        Modal m = Modal.show("Hapus game?", new VBox(12,
+                Fx.wrap("Game ini, semua versinya, ulasan, favorit, jumlah main dan file-nya akan dihapus selamanya dan tidak bisa dikembalikan. "
+                        + "Pemain tidak bisa memainkannya lagi.", "muted"),
+                Fx.wrap("Ketik nama game untuk konfirmasi:", "small"), name, typed, err, Modal.actions(cancel, ok)), 480);
+        cancel.setOnAction(e -> m.close());
+        ok.setOnAction(e -> Fx.then(Fx.busy(ok, app.developer.deleteGame(g.id(), typed.getText().strip())), v -> {
+            m.close();
+            Fx.toast("“" + g.title() + "” dihapus.", false);
+            dashboard();
+        }, (BloxaException x) -> err.setText(x.getMessage())));
     }
 
     private static Node tile(String icon, String value, String caption) {
@@ -244,7 +268,12 @@ public final class DeveloperScreen extends Screen {
         Button studio = Fx.button("Edit di BLOXA Studio", Icons.SPARKLE, "primary");
         studio.setDisable(!StudioAction.available());
         studio.setOnAction(e -> StudioAction.openGame(app, g, studio));
-        state.showContent(new VBox(20, Fx.hbox(12, back, Fx.label(g.title(), "h2"), statusPill(g.status()), Fx.spacer(), studio), details, publishing, analytics));
+        Button del = Fx.button("Hapus game", null, "danger");
+        del.setOnAction(e -> deleteGameModal(g));
+        VBox danger = Fx.card(8, Fx.label("Hapus game", "h2"),
+                Fx.wrap("Game, semua versi, ulasan, favorit, jumlah main dan file-nya dihapus selamanya. Ini tidak bisa dibatalkan.", "small", "muted"),
+                Fx.hbox(10, Fx.spacer(), del));
+        state.showContent(new VBox(20, Fx.hbox(12, back, Fx.label(g.title(), "h2"), statusPill(g.status()), Fx.spacer(), studio), details, publishing, analytics, danger));
         loadVersions(g, versions);
     }
 

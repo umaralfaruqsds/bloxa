@@ -48,3 +48,6 @@ verify_jwt = false
 
 [functions.studio-ai]
 verify_jwt = true
+
+[functions.delete-game]
+verify_jwt = true

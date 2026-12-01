@@ -165,6 +165,11 @@ json App::handle(const std::string& op, const json& a) {
                                            a.contains("manifest") ? a["manifest"] : json(nullptr));
     }
     if (op == "dev.latest_package_url") return developer_->latest_package_url(str(a, "game_id"));
+    if (op == "dev.delete_game") {
+        // Edge Function delete-game: owner/admin checks + typed-title confirmation on the server, then file cleanup.
+        return client_->call(api::Route::of("POST /functions/v1/delete-game"),
+                             json{{"game_id", str(a, "game_id")}, {"confirm_title", str(a, "confirm_title")}});
+    }
     if (op == "auth.realtime") {
         // Multiplayer rooms (Supabase Realtime private channels) need the signed-in user's JWT in the player page.
         auto token = auth_->access_token();   // refreshes when close to expiry

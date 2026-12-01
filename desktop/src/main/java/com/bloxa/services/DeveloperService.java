@@ -129,6 +129,13 @@ public final class DeveloperService {
         return best == null ? "1.0.0" : nextVersion(best[0] + "." + best[1] + "." + best[2]);
     }
 
+    /** Deletes one of my games (any status) and its files; the exact title must be typed to confirm. */
+    public CompletableFuture<Void> deleteGame(UUID gameId, String confirmTitle) {
+        return ctx.run(() -> ctx.client().call(Endpoints.Route.of("POST /functions/v1/delete-game"),
+                Map.of("game_id", gameId.toString(), "confirm_title", confirmTitle == null ? "" : confirmTitle),
+                new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {}));
+    }
+
     public CompletableFuture<Void> withdraw(UUID gameId) {
         return ctx.run(() -> ctx.client().callVoid(Endpoints.Route.of(Endpoints.WITHDRAW_PUBLICATION), Map.of("p_game_id", gameId)));
     }

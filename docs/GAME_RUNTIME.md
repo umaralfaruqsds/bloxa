@@ -129,6 +129,11 @@ Standalone: `cd web && python -m http.server 8080` → `http://localhost:8080/st
 Since migration 0012 every account can create games (limit 100, no developer application). Desktop → Create →
 menu Create → New game (or BLOXA Studio) → upload the `.bloxa` → a moderator approves it in Admin → it appears in Discover on both apps.
 
+**Deleting a game:** Create → game → Hapus (Desktop list or Manage page; Android Manage game) → type the exact title.
+The `delete-game` Edge Function calls `public.delete_game` as the user (owner or admin; a game removed by moderation
+or with an open report can only be deleted by an admin), which deletes the game and everything that references it,
+then empties its Storage folders (`game-packages/<id>/`, `game-media/<id>/`). This frees a slot of the 100-game limit.
+
 ## Multiplayer (rooms)
 `manifest.max_players` 2–8 (Studio: Dunia → Pemain) turns on shared rooms for a **published** game played in the
 Desktop or Android app with a signed-in account:

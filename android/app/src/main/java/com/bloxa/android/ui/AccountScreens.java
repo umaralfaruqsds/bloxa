@@ -316,6 +316,32 @@ final class AccountScreens {
                 Ui.subtle(m, "Every version is reviewed by a moderator before players can see it."));
     }
 
+    /** Delete confirmation sheet: the exact title must be typed before the button works. */
+    private void deleteGame(JSONObject g) {
+        String title = g.optString("title");
+        LinearLayout body = Ui.column(m, 12);
+        body.addView(Ui.body(m, "Game ini, semua versinya, ulasan, favorit, jumlah main dan file-nya akan dihapus selamanya dan tidak bisa dikembalikan."));
+        body.addView(Ui.muted(m, "Ketik nama game untuk konfirmasi:"));
+        body.addView(Ui.h3(m, title));
+        android.widget.EditText typed = Ui.input(m, title, false);
+        body.addView(typed, Ui.matchWidth());
+        Button ok = Ui.button(m, "Hapus selamanya", Ui.Variant.DANGER, 0, null);
+        ok.setEnabled(false);
+        typed.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence c, int a, int b, int d) { }
+            @Override public void onTextChanged(CharSequence c, int a, int b, int d) { }
+            @Override public void afterTextChanged(android.text.Editable e) { ok.setEnabled(e.toString().trim().equals(title.trim())); }
+        });
+        ok.setOnClickListener(v -> m.act(ok, "dev.delete_game", args("game_id", g.optString("id"), "confirm_title", typed.getText().toString().trim()),
+                "“" + title + "” dihapus.", (Object r) -> {
+                    m.hideKeyboard();
+                    m.dismissOverlay();
+                    m.onBackPressed();
+                }));
+        body.addView(ok, Ui.matchWidth());
+        m.sheet("Hapus game?", body);
+    }
+
     /** Opens one of my games in BLOXA Studio: its newest package, or a blank world for it. */
     private void editInStudio(View busy, JSONObject g) {
         String id = g.optString("id");
@@ -371,7 +397,11 @@ final class AccountScreens {
         LinearLayout head = Ui.row(m, 8);
         head.addView(Ui.text(m, g.optString("title"), Ui.Type.H1, Ui.TEXT), Ui.weight(1));
         head.addView(statusTag(g.optString("status")));
-        m.setPage("Manage game", m.scroll(cover, head, edit, chartCard, versions));
+        LinearLayout danger = Ui.card(m);
+        danger.addView(Ui.h2(m, "Hapus game"));
+        danger.addView(Ui.muted(m, "Game, semua versi, ulasan, favorit, jumlah main dan file-nya dihapus selamanya. Ini tidak bisa dibatalkan."));
+        danger.addView(Ui.button(m, "Hapus game", Ui.Variant.DANGER, 0, v -> deleteGame(g)), Ui.matchWidth());
+        m.setPage("Manage game", m.scroll(cover, head, edit, chartCard, versions, danger));
         m.call("dev.stats", args("game_id", g.optString("id")), (JSONArray stats) -> {
             int[] plays = new int[stats.length()];
             int total = 0, favs = 0;
