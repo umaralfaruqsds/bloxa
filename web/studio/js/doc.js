@@ -250,7 +250,8 @@ export class Doc {
   manifest() {
     let title = (this.p.name || 'Game Baruku').trim().slice(0, 60);
     if (title.length < 3) title = `${title} BLOXA`.slice(0, 60);
-    return { format: 'bloxa-package', format_version: '1', runtime: 'bloxa-scene-v1', entry_scene: 'scenes/main.json', title, max_players: 1 };
+    const maxPlayers = Math.max(1, Math.min(8, Math.round(this.p.maxPlayers || 1)));
+    return { format: 'bloxa-package', format_version: '1', runtime: 'bloxa-scene-v1', entry_scene: 'scenes/main.json', title, max_players: maxPlayers };
   }
 
   toScene() {
@@ -311,6 +312,7 @@ export class Doc {
     const p = blankProject();
     p.objects = [];
     p.name = manifest?.title || scene.name || 'Game';
+    p.maxPlayers = manifest?.max_players || 1;
     p.description = scene.description || '';
     p.goal = scene.objective?.title || '';
     p.onDeath = scene.player?.on_death === 'respawn' ? 'respawn' : 'lose';

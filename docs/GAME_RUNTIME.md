@@ -17,7 +17,7 @@ cd web && python -m http.server 8080      # open http://localhost:8080/play/
 ```
 
 The player can also open any local `.bloxa` file ("Buka .bloxa…"). It validates packages with the same rules as the
-server (`private.validate_manifest`): allowed paths only, no `scripts`, `max_players` = 1.
+server (`private.validate_manifest`): allowed paths only, no `scripts`, `max_players` 1–8 (see Multiplayer below).
 
 ## Scene format (v1)
 
@@ -129,6 +129,22 @@ Standalone: `cd web && python -m http.server 8080` → `http://localhost:8080/st
 Since migration 0012 every account can create games (limit 100, no developer application). Desktop → Create →
 menu Create → New game (or BLOXA Studio) → upload the `.bloxa` → a moderator approves it in Admin → it appears in Discover on both apps.
 
+## Multiplayer (rooms)
+`manifest.max_players` 2–8 (Studio: Dunia → Pemain) turns on shared rooms for a **published** game played in the
+Desktop or Android app with a signed-in account:
+* The player joins the Supabase Realtime **private** channel `game:<game id>:<room>` (room 1, 2, … — the next room is
+  used when one is full; at most 50 rooms) with the user's JWT (Desktop: loopback `api/session?game=<id>`, same-origin
+  only and only for the game being served; Android: `BloxaHost.session()` → C++ op `auth.realtime`).
+* Presence = who is in the room (key = user id, meta = username). Broadcast event `s` ≈5×/s while moving (plus a
+  keep-alive every 2.5 s): position, yaw, speed, crouch, emote, dead flag. Others are drawn as avatars with name
+  tags and smoothed between updates.
+* Each player still runs their own copy of the world (coins, doors, enemies, logic are local; no PvP).
+* Authorization: migration 0014 policies on `realtime.messages` (`private.can_join_game_room`): active account +
+  well-formed topic of a published game. There is **no chat** yet (planned with filter/report/block); voice chat is
+  not planned (child safety).
+* Studio test play and the website stay offline (single-player).
+* Code: `web/play/js/net.js`.
+
 ## Not yet
-Multiplayer (V2 is single-player by contract), custom textures/models/audio from the package (paths are validated
-but the player uses its built-in presets).
+Shared world state between players (coins, enemies), chat, custom textures/models/audio from the package (paths are
+validated but the player uses its built-in presets).

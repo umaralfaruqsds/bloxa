@@ -165,6 +165,16 @@ json App::handle(const std::string& op, const json& a) {
                                            a.contains("manifest") ? a["manifest"] : json(nullptr));
     }
     if (op == "dev.latest_package_url") return developer_->latest_package_url(str(a, "game_id"));
+    if (op == "auth.realtime") {
+        // Multiplayer rooms (Supabase Realtime private channels) need the signed-in user's JWT in the player page.
+        auto token = auth_->access_token();   // refreshes when close to expiry
+        auto s = auth_->session();
+        if (!token || !s) throw BloxaError("UNAUTHORIZED", "Masuk ke akun BLOXA dulu.");
+        std::string username = "Pemain";
+        try { username = profiles_->my_account().value.profile.username; } catch (const std::exception&) { /* keep default */ }
+        return json{{"supabaseUrl", client_->config().supabase_url}, {"publishableKey", client_->config().publishable_key},
+                    {"accessToken", *token}, {"userId", s->user.id}, {"username", username}};
+    }
     if (op == "studio.ai") {
         // BLOXA Studio AI helper: the signed-in user's token is sent; the AI key lives only in the Edge Function secret
         const std::string prompt = str(a, "prompt");

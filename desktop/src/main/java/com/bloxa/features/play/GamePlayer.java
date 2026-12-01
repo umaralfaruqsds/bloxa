@@ -46,6 +46,10 @@ public final class GamePlayer {
     private final String secret = UUID.randomUUID().toString().replace("-", "");
     private HttpServer server;
     private volatile StudioBackend backend;
+    private volatile java.util.function.Function<UUID, Map<String, Object>> sessionProvider;
+
+    /** Multiplayer: gives the player page {supabaseUrl, publishableKey, accessToken, userId, username, gameId}. */
+    public void setSessionProvider(java.util.function.Function<UUID, Map<String, Object>> provider) { this.sessionProvider = provider; }
 
     private GamePlayer() {}
 
@@ -178,6 +182,24 @@ public final class GamePlayer {
     /** api/info (GET) and api/upload (POST, same-origin only) for BLOXA Studio. */
     private void api(HttpExchange ex, String name) throws IOException {
         StudioBackend b = backend;
+        if ("session".equals(name) && "GET".equals(ex.getRequestMethod())) {
+            // only for a game this app is currently serving, and only to its own pages (secret path; no CORS headers,
+            // so other sites cannot read it; browsers mark cross-site requests with Sec-Fetch-Site)
+            String site = ex.getRequestHeaders().getFirst("Sec-Fetch-Site");
+            if (site != null && !"same-origin".equals(site)) { json(ex, 403, Map.of("message", "Forbidden")); return; }
+            String q = ex.getRequestURI().getQuery();
+            UUID game = null;
+            if (q != null && q.startsWith("game=")) {
+                try { game = UUID.fromString(q.substring(5)); } catch (IllegalArgumentException ignored) { /* invalid */ }
+            }
+            var provider = sessionProvider;
+            if (game == null || provider == null || !packages.containsKey(game + ".bloxa")) { json(ex, 404, Map.of("message", "Not found")); return; }
+            Map<String, Object> session;
+            try { session = provider.apply(game); } catch (RuntimeException e) { session = null; }
+            if (session == null) { json(ex, 401, Map.of("message", "Masuk ke akun BLOXA dulu.")); return; }
+            json(ex, 200, session);
+            return;
+        }
         if ("info".equals(name) && "GET".equals(ex.getRequestMethod())) {
             json(ex, 200, Map.of("desktop", true, "signedIn", b != null && b.signedIn()));
             return;

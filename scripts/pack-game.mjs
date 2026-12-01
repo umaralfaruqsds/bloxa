@@ -48,7 +48,7 @@ if (manifest) {
   if (manifest.runtime !== 'bloxa-scene-v1') fail('manifest.runtime must be "bloxa-scene-v1"');
   if (!/^scenes\/[A-Za-z0-9_-]{1,64}\.json$/.test(manifest.entry_scene || '')) fail('manifest.entry_scene must be scenes/<name>.json');
   if (typeof manifest.title !== 'string' || manifest.title.length < 3 || manifest.title.length > 60) fail('manifest.title must be 3–60 chars');
-  if (manifest.max_players !== undefined && manifest.max_players !== 1) fail('manifest.max_players must be 1 (V2 is single-player)');
+  if (manifest.max_players !== undefined && !(Number.isInteger(manifest.max_players) && manifest.max_players >= 1 && manifest.max_players <= 8)) fail('manifest.max_players must be 1-8');
   for (const a of manifest.assets || []) if (!files.includes(a)) fail(`manifest.assets lists missing file ${a}`);
 }
 

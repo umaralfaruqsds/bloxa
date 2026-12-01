@@ -53,7 +53,7 @@ export function validateManifest(m) {
     && typeof m.entry_scene === 'string' && /^scenes\/[A-Za-z0-9_-]{1,64}\.json$/.test(m.entry_scene)
     && typeof m.title === 'string' && m.title.length >= 3 && m.title.length <= 60
     && !('scripts' in m)
-    && (m.max_players === undefined || m.max_players === 1);
+    && (m.max_players === undefined || (Number.isInteger(m.max_players) && m.max_players >= 1 && m.max_players <= 8));
   if (!ok) throw new PackageError('Manifest paket tidak valid (format BLOXA, tanpa script).');
   const known = new Set(['format', 'format_version', 'runtime', 'entry_scene', 'title', 'max_players', 'assets']);
   for (const k of Object.keys(m)) if (!known.has(k)) throw new PackageError(`Kunci manifest tidak dikenal: ${k}`);

@@ -11,6 +11,7 @@ import { Player } from './player.js';
 import { Enemies } from './enemies.js';
 import { Logic, expandScene } from './logic.js';
 import { PlayerAvatar, EMOTES } from './avatar.js';
+import { Multiplayer } from './net.js';
 
 const $ = (s) => document.querySelector(s);
 const DEFAULT_PKG = 'games/operasi-pelabuhan.bloxa';
@@ -74,6 +75,7 @@ class Game {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q.pixelRatio));
     this.renderer.shadowMap.enabled = q.shadows;
     this.resize();
+    if (this.mp) { this.mp.stop(); this.mp = null; }
     if (this.scene) this.disposeScene();
     this.scene = new THREE.Scene();
     this.world = new World(this.scene, this.data, q);
@@ -154,7 +156,34 @@ class Game {
     this.hud.show(true);
     $('#menu').hidden = true;
     this.input.lock();
-    if (!this.logicStarted) { this.logicStarted = true; this.logic.start(); }
+    if (!this.logicStarted) { this.logicStarted = true; this.logic.start(); this.startMultiplayer(); }
+  }
+
+  /** Signed-in session from the host app (Desktop loopback api/session, or the Android BloxaHost bridge). */
+  async hostSession() {
+    if (EMBED) return null; // Studio test play stays offline
+    if (window.BloxaHost && typeof window.BloxaHost.session === 'function') {
+      try { const s = JSON.parse(window.BloxaHost.session() || 'null'); return s && s.accessToken ? s : null; } catch { return null; }
+    }
+    const id = GAME_ID();
+    if (!id) return null;
+    try {
+      const r = await fetch(`../api/session?game=${encodeURIComponent(id)}`, { cache: 'no-store' });
+      if (!r.ok) return null;
+      const s = await r.json();
+      return s && s.accessToken ? s : null;
+    } catch { return null; }
+  }
+
+  async startMultiplayer() {
+    const max = this.pkg.manifest.max_players || 1;
+    if (max < 2 || this.mp) return;
+    const s = await this.hostSession();
+    if (!s) { this.hud.netStatus(max > 1 && !EMBED ? '👥 main sendiri (multiplayer butuh aplikasi BLOXA & akun)' : null); return; }
+    s.gameId = s.gameId || GAME_ID();
+    if (!/^[0-9a-f-]{36}$/.test(s.gameId || '')) { this.hud.netStatus('👥 main sendiri'); return; }
+    this.mp = new Multiplayer(this, s, max);
+    this.mp.start();
   }
 
   pause() {
@@ -361,6 +390,7 @@ class Game {
       this.enemies.update(dt);
       this.updatePickups();
       this.logic.post(dt);
+      if (this.mp) this.mp.update(dt);
       this.input.endFrame();
       this.applyCamera(dt);
       const pl = this.player;
@@ -413,6 +443,8 @@ class Game {
 }
 
 const easeInOut = (t) => t * t * (3 - 2 * t);
+// the game id comes from the package URL games/<uuid>.bloxa (Desktop/Android players), if any
+const GAME_ID = () => { const m = /games\/([0-9a-f-]{36})\.bloxa$/.exec(new URLSearchParams(location.search).get('pkg') || ''); return m ? m[1] : null; };
 
 // ---------------- menus ----------------
 function setupSettings(onQualityChange) {

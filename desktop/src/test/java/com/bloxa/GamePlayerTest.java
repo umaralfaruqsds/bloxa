@@ -47,6 +47,17 @@ class GamePlayerTest {
         assertEquals(200, p.statusCode());
         assertArrayEquals(pkg, p.body());
 
+        // multiplayer session: only for a game being served, never to other sites
+        GamePlayer.get().setSessionProvider(g -> java.util.Map.of("accessToken", "jwt-for-" + g, "userId", "u1"));
+        String apiBase = base.replace("/play/", "/api/");
+        HttpResponse<byte[]> sess = get(URI.create(apiBase + "session?game=" + id));
+        assertEquals(200, sess.statusCode());
+        assertTrue(new String(sess.body()).contains("jwt-for-" + id));
+        assertEquals(404, get(URI.create(apiBase + "session?game=" + UUID.randomUUID())).statusCode());
+        HttpResponse<byte[]> cross = http.send(HttpRequest.newBuilder(URI.create(apiBase + "session?game=" + id)).header("Sec-Fetch-Site", "cross-site").GET().build(),
+                HttpResponse.BodyHandlers.ofByteArray());
+        assertEquals(403, cross.statusCode());
+
         // no path traversal, no access without the per-run secret, unknown packages 404
         assertEquals(404, get(URI.create(base + "games/" + UUID.randomUUID() + ".bloxa")).statusCode());
         assertEquals(404, get(URI.create("http://127.0.0.1:" + play.getPort() + "/play/index.html")).statusCode());

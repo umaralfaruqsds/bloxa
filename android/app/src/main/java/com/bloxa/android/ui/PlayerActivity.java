@@ -55,7 +55,7 @@ public final class PlayerActivity extends Activity {
         c.startActivity(i);
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -91,9 +91,24 @@ public final class PlayerActivity extends Activity {
                 return serve(request.getUrl().toString());
             }
         });
+        web.addJavascriptInterface(new Host(), "BloxaHost");
         setContentView(web);
         hideSystemBars();
         web.loadUrl(ORIGIN + "/play/index.html?pkg=games/" + gameId + ".bloxa");
+    }
+
+    /** Multiplayer: the bundled player asks for the signed-in session (only this game's page, private origin). */
+    final class Host {
+        @android.webkit.JavascriptInterface public String session() {
+            try {
+                Object r = com.bloxa.android.NativeBridge.callSync("auth.realtime", null);
+                org.json.JSONObject o = (org.json.JSONObject) r;
+                o.put("gameId", gameId);
+                return o.toString();
+            } catch (Exception e) {
+                return "null";
+            }
+        }
     }
 
     private WebResourceResponse serve(String url) {

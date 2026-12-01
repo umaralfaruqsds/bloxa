@@ -34,8 +34,8 @@
     "max_players": {
       "type": "integer",
       "minimum": 1,
-      "maximum": 1,
-      "description": "V2 is single-player only."
+      "maximum": 8,
+      "description": "Players per room. 1 = single-player; 2-8 = players see each other in a shared room (Supabase Realtime, published games only)."
     },
     "assets": {
       "type": "array",
