@@ -69,6 +69,11 @@ server (`private.validate_manifest`): allowed paths only, no `scripts`, `max_pla
 * The vocabulary lives in `web/play/js/schema.js` and is validated identically by the player, BLOXA Studio and
   `scripts/pack-game.mjs`. Rules are data interpreted by the engine: nothing in a package is executable.
 * `weapons`, `enemies` and `player.loadout` are optional, so parkour / collect / time-trial games need no weapons.
+* Visual blocks (stage 3) add `if` (`cond`: `compare` variable/coins/score/health/timer, or `touching`), `repeat`
+  (1–100), `wait` (0.1–600 s), `set_var` / `change_var` on `variables: [{name, value, show}]`, `move_by`, `teleport`
+  and the event `every` (≥ 0.5 s). Messages can use `{name}`, `{koin}`, `{skor}`, `{waktu}`, `{nyawa}`.
+  The engine runs each rule as a bounded thread: depth ≤ 6, ≤ 200 actions per rule, ≤ 2000 actions per frame,
+  ≤ 64 threads — a heavy rule spreads over frames instead of freezing the game.
 
 * Units are metres, Y is up, `yaw` is in degrees clockwise from north (−Z).
 * Blocks are axis-aligned boxes. Materials: `asphalt concrete container roof metal wood sandbag brick dirt paint hazard
@@ -98,12 +103,16 @@ right panel with **Sifat** (properties) and **Aturan** (when… then… rules), 
 Place (click), drag to move, arrows / size handles, rotate 90°, duplicate, undo/redo, autosave, **Coba main** (the
 real player embedded via `play/?embed=1` + postMessage), **Simpan** (.bloxa download), **Unggah** (Desktop only:
 `POST api/upload` on the loopback server → create game if needed → next version → moderator review).
-Desktop: Developer → **Buka BLOXA Studio** or **Edit di Studio** on a game (opens its newest package).
+**Templates** (stage 2, `web/studio/js/templates.js`): Dunia kosong, Parkour, Buru Koin, Balap Waktu, Arena Tembak,
+Cari Harta, Bertahan Hidup — generators of ordinary projects. **🧩 Blok kode** (stage 3, `web/studio/js/blocks.js`):
+drag-and-drop block workspace; every stack under a KETIKA hat is a rule in the same `rules` data. Rules with control
+blocks show read-only in the Aturan panel with "Buka di Blok kode".
+Desktop: **Create** (formerly "Developer") → **Buka BLOXA Studio** or **Edit di Studio** on a game (opens its newest package).
 Standalone: `cd web && python -m http.server 8080` → `http://localhost:8080/studio/` (everything but Unggah).
 
 ## Publishing a game
-Since migration 0012 every account can create games (limit 100, no developer application). Desktop → Developer →
-New game → upload the `.bloxa` → a moderator approves it in Admin → it appears in Discover on both apps.
+Since migration 0012 every account can create games (limit 100, no developer application). Desktop → Create →
+menu Create → New game (or BLOXA Studio) → upload the `.bloxa` → a moderator approves it in Admin → it appears in Discover on both apps.
 
 ## Not yet
 Multiplayer (V2 is single-player by contract), custom textures/models/audio from the package (paths are validated

@@ -4,14 +4,15 @@ import { CATALOG } from './catalog.js';
 import { Editor, isTyping } from './editor.js';
 import { Panel, displayName } from './panel.js';
 import { makeZip } from './zip.js';
+import { BlockEditor } from './blocks.js';
+import { TEMPLATES } from './templates.js';
 import { validateManifest, validateScene, loadPackageFromBuffer, loadPackageFromUrl } from '../../play/js/package.js';
 
 const $ = (s) => document.querySelector(s);
 const AUTOSAVE = 'bloxa.studio.project';
-const SAMPLE = 'samples/contoh-parkour.bloxa';
 
 let doc = new Doc(blankProject());
-let editor, panel;
+let editor, panel, blocks;
 
 // ---- toast ----------------------------------------------------------------------------------
 let toastEl, toastT;
@@ -31,6 +32,7 @@ function buildPackage() {
   validateManifest(manifest);
   validateScene(scene);
   if (!doc.objects.some((o) => o.type === 'spawn')) throw new Error('Taruh 🚩 Titik mulai dulu supaya pemain tahu harus muncul di mana.');
+  if ((doc.p.looseBlocks || []).some((l) => l.do.length)) toast('Ada blok yang belum terpasang ke KETIKA — blok itu tidak ikut dijalankan.', true);
   const zip = makeZip([
     { name: 'manifest.json', data: JSON.stringify(manifest, null, 2) },
     { name: 'scenes/main.json', data: JSON.stringify(scene) },
@@ -48,6 +50,7 @@ function setDoc(project, label) {
   doc.on(onDocChange);
   doc.on((kind) => { if (kind === 'world') editor.applySky(); editor.sync(); panel.render(); });
   doc.on(() => { if (!panel.typing) panel.render(); });
+  doc.on(() => blocks.render());
   editor.applySky();
   editor.select(null);
   editor.sync();
@@ -158,7 +161,7 @@ async function upload() {
   try { built = buildPackage(); } catch (e) { toast(e.message, true); return; }
   const info = await desktopApi();
   if (!info) {
-    toast('Unggah langsung hanya bisa dari aplikasi BLOXA Desktop (Developer → Buka BLOXA Studio). Atau Simpan, lalu unggah file .bloxa lewat Developer.', true);
+    toast('Unggah langsung hanya bisa dari aplikasi BLOXA Desktop (menu Create → Buka BLOXA Studio). Atau Simpan, lalu unggah file .bloxa lewat menu Create.', true);
     return;
   }
   if (!info.signedIn) { toast('Masuk ke akun BLOXA di aplikasi Desktop dulu.', true); return; }
@@ -225,6 +228,15 @@ function bindKeys() {
   addEventListener('keydown', (e) => {
     if ($('#playFrame')) return;
     const ctrl = e.ctrlKey || e.metaKey;
+    if (!$('#blocks').hidden) {
+      if (isTyping()) return;
+      if (e.code === 'Escape') { blocks.close(); return; }
+      if (ctrl && e.code === 'KeyZ') { e.preventDefault(); if (e.shiftKey) doc.redo(); else doc.undo(); return; }
+      if (ctrl && e.code === 'KeyY') { e.preventDefault(); doc.redo(); return; }
+      if (ctrl && e.code === 'KeyS') { e.preventDefault(); save(); return; }
+      if (e.code === 'F5') { e.preventDefault(); play(); }
+      return;
+    }
     if (ctrl && e.code === 'KeyS') { e.preventDefault(); save(); return; }
     if (e.code === 'F5') { e.preventDefault(); play(); return; }
     if (isTyping()) return;
@@ -245,8 +257,12 @@ async function boot() {
     onSelect: (id) => { panel?.show(id); updateHint(); },
     onPlaced: (o, rule) => { if (rule) toast(`${displayName(o)} ditaruh — aturan otomatis ditambahkan (lihat tab Aturan)`); },
   });
-  panel = new Panel($('#panel'), doc, editor, { toast });
+  blocks = new BlockEditor($('#blocks'), () => doc, { toast });
+  blocks.onClose = () => { panel.render(); $('#viewport').focus(); };
+  panel = new Panel($('#panel'), doc, editor, { toast, openBlocks: (rid) => blocks.open(rid) });
   doc.on(onDocChange);
+  doc.on(() => blocks.render());
+  $('#blocksBtn').onclick = () => blocks.open();
   buildDock();
   bindKeys();
   $('#undo').onclick = () => doc.undo();
@@ -256,9 +272,26 @@ async function boot() {
   $('#upload').onclick = upload;
   $('#open').onclick = () => $('#file').click();
   $('#new').onclick = () => {
-    if (doc.dirty && !confirm('Mulai game baru? Perubahan yang belum disimpan tetap ada di "Lanjutkan terakhir" sampai kamu mengubah game baru.')) return;
-    setDoc(blankProject(), 'Game baru dibuat');
+    $('#wTitle').textContent = 'Game baru — pilih template';
+    $('#wClose').hidden = false;
+    $('#wResume').hidden = true;
+    $('#welcome').hidden = false;
   };
+  $('#wClose').onclick = () => { $('#welcome').hidden = true; };
+  const grid = $('#tplGrid');
+  grid.classList.add('three');
+  for (const t of TEMPLATES) {
+    const b = document.createElement('button');
+    b.innerHTML = '<b></b><span></span>';
+    b.querySelector('b').textContent = `${t.icon} ${t.title}`;
+    b.querySelector('span').textContent = t.desc;
+    b.onclick = () => {
+      if (doc.dirty && !$('#wClose').hidden && !confirm('Ganti dengan game baru dari template? Simpan dulu kalau masih perlu game yang sekarang.')) return;
+      setDoc(t.build(), `${t.title} siap — ubah sesukamu, lalu ▶ Coba main`);
+      $('#welcome').hidden = true;
+    };
+    grid.append(b);
+  }
   $('#file').onchange = async (e) => {
     const f = e.target.files[0];
     e.target.value = '';
@@ -301,11 +334,7 @@ async function boot() {
     w.hidden = true;
     setDoc(project, 'Dunia kosong siap — pilih benda di bawah');
   }
-  $('#wBlank').onclick = () => { setDoc(blankProject(), 'Dunia kosong siap — pilih benda di bawah'); w.hidden = true; };
   $('#wOpen').onclick = () => $('#file').click();
-  $('#wSample').onclick = async () => {
-    try { const r = await fetch(SAMPLE); await openBuffer(await r.arrayBuffer(), 'Contoh parkour dibuka — coba ▶ Coba main'); w.hidden = true; } catch (e) { toast(e.message, true); }
-  };
 }
 
 boot();

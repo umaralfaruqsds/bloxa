@@ -1,5 +1,6 @@
 // DOM heads-up display.
 const $ = (s) => document.querySelector(s);
+const escapeText = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const MODE = { auto: 'OTOMATIS', semi: 'SEMI', bolt: 'BOLT-ACTION' };
 const DIRS = ['U', 'TL', 'T', 'TG', 'S', 'BD', 'B', 'BL'];
@@ -41,8 +42,9 @@ export class Hud {
   }
 
   /** Coins / score / countdown from rules; null hides an item. */
-  stats({ coins, totalCoins, score, timer }) {
+  stats({ coins, totalCoins, score, timer, vars = [] }) {
     const parts = [];
+    for (const [name, value] of vars) parts.push(`${escapeText(name)}: ${+(+value).toFixed(2)}`);
     if (coins !== null) parts.push(`🪙 ${coins}${totalCoins ? ` / ${totalCoins}` : ''}`);
     if (score !== null) parts.push(`⭐ ${score}`);
     if (timer !== null) parts.push(`⏱ ${Math.ceil(timer)}`);

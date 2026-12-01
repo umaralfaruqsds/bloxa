@@ -43,8 +43,8 @@ public final class DeveloperScreen extends Screen {
     private DeveloperService.DeveloperState devState;
 
     public DeveloperScreen(AppServices app, Navigator nav) {
-        super(app, nav, "Developer");
-        setSubtitle("Build games, submit versions for review and track how players respond.");
+        super(app, nav, "Create");
+        setSubtitle("Everyone can make games on BLOXA — no developer application. Build with BLOXA Studio, submit for review, track how players respond.");
         body.getChildren().add(state);
         state.setRetry(this::load);
         Fx.then(app.games.categories(), c -> categories = c.value(), e -> { });
@@ -56,58 +56,27 @@ public final class DeveloperScreen extends Screen {
         Fx.then(app.developer.state(), s -> {
             devState = s;
             if (s.canPublish()) dashboard();
-            else if (s.profile().isPresent()) applicationStatus(s.profile().get());
-            else applyForm();
+            else noAccess(s.profile().orElse(null));
         }, state::showError);
     }
 
-    // ------------------------------------------------------------------ application
+    // ------------------------------------------------------------------ access
 
-    private void applyForm() {
-        TextField studio = new TextField();
-        studio.setPromptText("e.g. Pixel Peak Studio");
-        TextArea about = new TextArea();
-        about.setPromptText("What kind of games do you want to make?");
-        about.setPrefRowCount(4);
-        about.setWrapText(true);
-        TextField site = new TextField();
-        site.setPromptText("https://");
-        Label err = Fx.label("", "field-error");
-        Button submit = Fx.button("Submit application", Icons.CHECK, "primary");
-        submit.setOnAction(e -> {
-            String s = studio.getText().strip();
-            if (s.length() < 2 || s.length() > 40) { err.setText("Studio names are 2–40 characters."); return; }
-            if (!site.getText().isBlank() && !site.getText().strip().startsWith("https://")) { err.setText("Websites must start with https://"); return; }
-            err.setText("");
-            Fx.then(Fx.busy(submit, app.developer.apply(s, about.getText(), site.getText())),
-                    v -> { Fx.toast("Application sent! A moderator will review it.", false); load(); }, x -> err.setText(x.getMessage()));
-        });
-        VBox steps = new VBox(12,
-                step(Icons.EDIT, "Apply", "Tell moderators about your studio."),
-                step(Icons.SHIELD, "Get approved", "A moderator reviews every application."),
-                step(Icons.UPLOAD, "Publish", "Upload .bloxa packages; every version is reviewed before players see it."));
-        VBox form = Fx.card(14, Fx.label("Become a BLOXA developer", "h2"),
-                Fx.field("Studio name", studio, null), Fx.field("About", about, null), Fx.field("Website (optional)", site, null), err, Fx.hbox(0, submit));
-        HBox.setHgrow(form, Priority.ALWAYS);
-        VBox how = Fx.card(14, Fx.label("How it works", "h3"), steps);
-        how.setPrefWidth(320);
-        state.showContent(new HBox(24, form, how));
-    }
-
-    private static Node step(String icon, String title, String text) {
-        return Fx.hbox(12, Fx.iconCircle(icon, 36, "accent"), new VBox(2, Fx.label(title, "h3"), Fx.wrap(text, "small", "muted")));
-    }
-
-    private void applicationStatus(Games.DeveloperProfile p) {
-        boolean rejected = p.applicationStatus() == Games.ApplicationStatus.REJECTED;
-        VBox card = Fx.card(12, Fx.hbox(12, Fx.iconCircle(rejected ? Icons.INFO : Icons.CLOCK, 44, rejected ? "warning" : "accent"),
-                        new VBox(2, Fx.label(p.studioName(), "h2"), Fx.label("Application " + p.applicationStatus().name().toLowerCase(), "muted"))),
-                Fx.wrap(p.reviewNote() == null ? "We'll notify you as soon as a moderator has reviewed it." : "Moderator note: " + p.reviewNote(), "body"));
-        if (rejected) {
-            Button again = Fx.button("Apply again", Icons.EDIT, "primary");
-            again.setOnAction(e -> applyForm());
-            card.getChildren().add(Fx.hbox(0, again));
-        }
+    /**
+     * Every account gets creator access automatically at signup (backend migration 0012), so there is no application
+     * form any more. This only shows when a moderator took access away, or for a moment while it is being set up.
+     */
+    private void noAccess(Games.DeveloperProfile p) {
+        boolean revoked = p != null && p.applicationStatus() == Games.ApplicationStatus.REVOKED;
+        Button retry = Fx.button("Refresh", Icons.ROTATE, "ghost");
+        retry.setOnAction(e -> load());
+        VBox card = Fx.card(12, Fx.hbox(12, Fx.iconCircle(revoked ? Icons.SHIELD : Icons.CLOCK, 44, revoked ? "warning" : "accent"),
+                        new VBox(2, Fx.label(revoked ? "Game creation is paused for this account" : "Setting up your creator access", "h2"),
+                                Fx.label(revoked ? "A moderator paused it" : "This only takes a moment", "muted"))),
+                Fx.wrap(revoked
+                        ? (p.reviewNote() == null ? "Contact BLOXA support if you think this is a mistake." : "Moderator note: " + p.reviewNote())
+                        : "Everyone on BLOXA can make games without applying. If this message stays, sign out and sign in again.", "body"),
+                Fx.hbox(0, retry));
         card.setMaxWidth(620);
         state.showContent(card);
     }
@@ -151,7 +120,7 @@ public final class DeveloperScreen extends Screen {
             }
             Node gamesArea = games.isEmpty() ? Fx.card(8, Fx.label("No games yet", "h3"), Fx.label("Create your first game to start publishing.", "muted")) : list;
             state.showContent(new VBox(22,
-                    Fx.hbox(12, Fx.iconCircle(Icons.CODE, 44, "accent"), new VBox(2, Fx.label(studio, "h2"), Fx.tag("Approved developer", "success"))),
+                    Fx.hbox(12, Fx.iconCircle(Icons.CODE, 44, "accent"), new VBox(2, Fx.label(studio, "h2"), Fx.tag("Creator — no developer application needed", "success"))),
                     tiles, studioCard, Fx.hbox(10, Fx.label("Your games", "h2"), Fx.spacer(), create), gamesArea));
         }, state::showError);
     }

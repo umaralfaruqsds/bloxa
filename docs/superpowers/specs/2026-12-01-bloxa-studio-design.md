@@ -42,3 +42,27 @@ Templates (stage 2), visual block code (stage 3), multiplayer, custom textures/a
 ## Builder calls (made by Claude, user opted out of further questions)
 Desktop first (mouse/keyboard), layout responsive enough for tablets; grid snap 0.5 m; rotation in 90° steps;
 upload uses the signed-in Desktop account through the loopback server (per-run secret path, POST only, Origin check).
+
+---
+
+# Stages 2 + 3 (2026-12-01, user: "lanjut tahap 2 dan 3", opted out of questions — Claude's calls)
+
+## Stage 2 — Templates
+"＋ Baru" / welcome screen opens a template gallery. A template is a *generator of an ordinary project*
+(objects + rules), so everything stays editable with B (rules panel) and C (blocks). Templates:
+Parkour, Kumpulkan Koin (with countdown), Balap Waktu (checkpoints + timer), Arena Tembak (enemies + weapons),
+Cari Harta (key → door → treasure), Bertahan Hidup (survive N seconds), plus Dunia Kosong.
+
+## Stage 3 — Visual block code
+A Scratch-like block workspace (own BLOXA look) inside Studio ("🧩 Blok kode"). Every stack that starts with a
+KETIKA hat block is one rule; blocks are saved into the *same* `rules` data. New vocabulary (still data, still
+allow-listed, interpreted by the engine — no scripting engine, no sandbox needed):
+* control: `if` (condition, then, else), `repeat` (1–100 times), `wait` (0.1–600 s)
+* variables: project `variables` [{name, value}], `set_var`, `change_var`; `{name}` placeholders in messages
+  (plus `{koin}`, `{skor}`, `{waktu}`)
+* world: `move_by` (animate an object), `teleport` (player to an object)
+* event `every` (repeat every N ≥ 0.5 s)
+* conditions: `compare` (variable / coins / score / health / timer vs number), `touching` (object)
+Safety limits: nesting depth ≤ 6, ≤ 200 actions per rule tree, ≤ 2000 actions executed per frame, ≤ 64 running
+threads; validated identically by player, Studio and packer.
+Rules containing control blocks show as a read-only summary in the B panel with "Buka di Blok kode".

@@ -1,6 +1,7 @@
 // Objects + "Ketika… maka…" rules at runtime. Rules are interpreted from an allow-listed vocabulary
 // (see schema.js): there is no code in a package, only data describing what should happen.
 import * as THREE from '../vendor/three.module.min.js';
+import { referencedIds, LIMITS } from './schema.js';
 
 const DEFAULT_SIZE = {
   block: [2, 2, 2], hazard: [4, 0.4, 4], door: [2, 3, 0.3], mover: [3, 0.4, 3], trampoline: [2, 0.3, 2],
@@ -25,11 +26,7 @@ export function expandScene(src) {
   s.player.loadout = s.player.loadout || [];
   s.rules = s.rules || [];
   s.dynamic = [];
-  const targeted = new Set();
-  for (const r of s.rules) {
-    if (r.when && r.when.target) targeted.add(r.when.target);
-    for (const a of r.do || []) if (a.target) targeted.add(a.target);
-  }
+  const targeted = referencedIds(s.rules);
   for (const o of s.objects || []) {
     const size = sizeOf(o);
     switch (o.type) {
@@ -113,9 +110,19 @@ export class Logic {
     this.touching = new Set();
     this.counterFired = new Set();
     this.totalCoins = 0;
+    this.vars = new Map((scene.variables || []).map((v) => [v.name, v.value || 0]));
+    this.shownVars = (scene.variables || []).filter((v) => v.show).map((v) => v.name);
+    this.threads = [];
+    this.anims = [];
+    this.everyT = new Map();
+    this.budget = LIMITS.perFrame;
+    this.objectPos = new Map((scene.objects || []).map((o) => [o.id, o]));
     for (const o of scene.dynamic || []) this.build(o);
     this.usesCoins = this.totalCoins > 0 || this.rules.some((r) => r.when.event === 'coins_at_least' || r.do.some((a) => a.action === 'add_coins'));
-    this.usesScore = this.rules.some((r) => r.when.event === 'score_at_least' || r.do.some((a) => a.action === 'add_score'));
+    const all = (pred) => this.rules.some((r) => pred(r.when) || walk(r.do, pred));
+    const walk = (list, pred) => (list || []).some((a) => pred(a) || walk(a.then, pred) || walk(a.else, pred) || walk(a.do, pred) || (a.cond && pred(a.cond)));
+    this.usesScore = all((x) => x.event === 'score_at_least' || x.action === 'add_score' || x.left === 'score');
+    this.usesCoins = this.usesCoins || all((x) => x.left === 'coins');
   }
 
   build(o) {
@@ -199,6 +206,33 @@ export class Logic {
   /** Before the player moves: movers (carrying the player), timers. */
   pre(dt) {
     const pl = this.g.player;
+    this.budget = LIMITS.perFrame;
+    // "setiap N detik" rules
+    for (const r of this.rules) {
+      if (r.when.event !== 'every') continue;
+      const t = (this.everyT.get(r) || 0) + dt;
+      if (t >= r.when.seconds) { this.everyT.set(r, t - r.when.seconds); this.run(r); } else this.everyT.set(r, t);
+    }
+    // waiting block threads
+    for (const th of [...this.threads]) {
+      if (th.wait > 0) { th.wait -= dt; if (th.wait > 0) continue; }
+      this.step(th);
+    }
+    // move_by animations
+    for (const an of [...this.anims]) {
+      an.t += dt;
+      const k = an.dur > 0 ? Math.min(1, an.t / an.dur) : 1;
+      const e = an.item;
+      const next = an.from.clone().lerp(an.to, k * k * (3 - 2 * k));
+      const delta = next.clone().sub(e.pos);
+      const [mn0, mx0] = this.aabb(e);
+      const riding = !pl.dead && Math.abs(pl.pos.y - mx0[1]) < 0.08 && pl.pos.x > mn0[0] - 0.3 && pl.pos.x < mx0[0] + 0.3 && pl.pos.z > mn0[2] - 0.3 && pl.pos.z < mx0[2] + 0.3;
+      e.pos.copy(next); e.base.copy(next);
+      e.mesh.position.copy(next);
+      if (e.collider) { const [a, b] = this.aabb(e); e.collider.min = a; e.collider.max = b; }
+      if (riding) { const old = pl.pos.clone(); pl.pos.add(delta); if (pl.blocked(pl.pos)) pl.pos.copy(old); }
+      if (k >= 1) this.anims.splice(this.anims.indexOf(an), 1);
+    }
     for (const e of this.items.values()) {
       if (e.o.type !== 'mover' || !e.o.move) continue;
       const mv = new THREE.Vector3(...e.o.move);
@@ -250,6 +284,7 @@ export class Logic {
       totalCoins: this.totalCoins,
       score: this.usesScore ? this.score : null,
       timer: this.timer ? this.timer.left : null,
+      vars: this.shownVars.map((n) => [n, this.vars.get(n) ?? 0]),
     });
   }
 
@@ -299,19 +334,91 @@ export class Logic {
     }
   }
 
+  /** Starts a rule as a "thread": runs right away until it finishes or reaches a wait block. */
   run(rule) {
-    for (const a of rule.do) {
-      if (this.g.state === 'ended') return;
-      this.exec(a);
+    if (this.threads.length >= LIMITS.threads) return;
+    const th = { gen: this.execList(rule.do), wait: 0 };
+    this.threads.push(th);
+    this.step(th);
+  }
+
+  step(th) {
+    for (;;) {
+      if (this.g.state === 'ended') { this.threads.splice(this.threads.indexOf(th), 1); return; }
+      const r = th.gen.next();
+      if (r.done) { const i = this.threads.indexOf(th); if (i >= 0) this.threads.splice(i, 1); return; }
+      th.wait = r.value; // seconds to wait (0 = continue next frame)
+      if (th.wait >= 0) return;
     }
+  }
+
+  *execList(list) {
+    for (const a of list || []) {
+      if (this.g.state === 'ended') return;
+      if (--this.budget <= 0) yield 0; // too much work this frame: continue next frame
+      switch (a.action) {
+        case 'wait': yield a.seconds; break;
+        case 'repeat':
+          for (let i = 0; i < Math.min(LIMITS.repeat, a.times); i++) yield* this.execList(a.do);
+          break;
+        case 'if':
+          if (this.test(a.cond)) yield* this.execList(a.then); else yield* this.execList(a.else);
+          break;
+        default: this.exec(a);
+      }
+    }
+  }
+
+  test(c) {
+    if (!c) return false;
+    if (c.kind === 'touching') return this.touching.has(c.target);
+    const left = c.left === 'var' ? (this.vars.get(c.name) ?? 0) : c.left === 'coins' ? this.coins : c.left === 'score' ? this.score
+      : c.left === 'health' ? this.g.player.health : c.left === 'timer' ? (this.timer ? this.timer.left : 0) : 0;
+    switch (c.op) {
+      case '>=': return left >= c.value;
+      case '>': return left > c.value;
+      case '==': return Math.abs(left - c.value) < 1e-9;
+      case '!=': return Math.abs(left - c.value) >= 1e-9;
+      case '<': return left < c.value;
+      case '<=': return left <= c.value;
+      default: return false;
+    }
+  }
+
+  fill(text) {
+    return String(text || '').replace(/\{([^{}]{1,24})\}/g, (m, k) => {
+      const key = k.trim();
+      if (key === 'koin') return String(this.coins);
+      if (key === 'skor') return String(this.score);
+      if (key === 'waktu') return String(Math.ceil(this.timer ? this.timer.left : this.g.elapsed || 0));
+      if (key === 'nyawa') return String(Math.ceil(this.g.player.health));
+      return this.vars.has(key) ? String(+this.vars.get(key).toFixed(2)) : m;
+    });
   }
 
   exec(a) {
     const g = this.g;
     const item = a.target ? this.items.get(a.target) : null;
     switch (a.action) {
-      case 'win': g.finish(true, a.text); break;
-      case 'lose': g.finish(false, a.text); break;
+      case 'win': g.finish(true, a.text && this.fill(a.text)); break;
+      case 'lose': g.finish(false, a.text && this.fill(a.text)); break;
+      case 'set_var': this.vars.set(a.name, a.value); break;
+      case 'change_var': this.vars.set(a.name, (this.vars.get(a.name) ?? 0) + a.amount); break;
+      case 'move_by':
+        if (item) {
+          const from = item.pos.clone();
+          this.anims = this.anims.filter((x) => x.item !== item);
+          this.anims.push({ item, from, to: from.clone().add(new THREE.Vector3(...a.by)), t: 0, dur: a.seconds ?? 1 });
+        }
+        break;
+      case 'teleport': {
+        const pl = g.player;
+        let dest = null;
+        if (item) dest = [item.pos.x, item.pos.y + item.size[1] / 2, item.pos.z];
+        else if (this.objectPos.has(a.target)) { const o = this.objectPos.get(a.target); dest = [o.pos[0], o.pos[1], o.pos[2]]; }
+        if (dest && !pl.dead) { pl.pos.set(dest[0], dest[1] + 0.02, dest[2]); pl.vel.set(0, 0, 0); }
+        break;
+      }
       case 'kill': g.killPlayer(); break;
       case 'respawn': g.respawnPlayer(); break;
       case 'add_score': this.score += a.amount; this.checkCounters(); break;
@@ -320,7 +427,7 @@ export class Logic {
       case 'close': if (item) { item.open = false; this.applyState(item); } break;
       case 'show': if (item) { item.visible = true; this.applyState(item); } break;
       case 'hide': if (item) { item.visible = false; this.applyState(item); } break;
-      case 'message': g.hud.banner(a.text, a.seconds || 3); break;
+      case 'message': g.hud.banner(this.fill(a.text), a.seconds || 3); break;
       case 'start_timer': this.timer = { left: a.seconds }; break;
       case 'sound': g.audio.sfx(a.sound); break;
       default:

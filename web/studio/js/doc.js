@@ -20,6 +20,8 @@ export function blankProject() {
       { id: 'mulai1', type: 'spawn', name: 'Titik mulai', pos: [0, 0.5, 8], size: [1, 1, 1], yaw: 0 },
     ],
     rules: [],
+    variables: [],
+    looseBlocks: [],
     nextId: 1,
     gameId: null,
   };
@@ -139,6 +141,12 @@ export class Doc {
     this.emit('change');
   }
 
+  setVariables(list) {
+    this.snapshot();
+    this.p.variables = list;
+    this.emit('change');
+  }
+
   setWorld(patch) {
     this.snapshot();
     Object.assign(this.p, patch);
@@ -196,6 +204,10 @@ export class Doc {
         brief: p.description || '',
       },
     };
+    const vars = (p.variables || []).filter((v) => v && v.name);
+    if (vars.length) scene.variables = vars.map((v) => ({ name: v.name, value: +v.value || 0, ...(v.show ? { show: true } : {}) }));
+    // Studio-only layout of block stacks is kept out of the game data
+    scene.rules = scene.rules.filter((r) => r.do && r.do.length).map((r) => { const c = { ...r }; delete c.ui; return c; });
     if (Object.keys(weapons).length) scene.weapons = weapons;
     if (Object.keys(enemyTypes).length) scene.enemy_types = enemyTypes;
     for (const [k, v] of Object.entries(p.extra || {})) scene[k] = v; // classic data we keep as-is
@@ -232,6 +244,7 @@ export class Doc {
     }
     for (const l of scene.lights || []) p.objects.push({ id: id('lampu'), type: 'light', pos: l.pos, color: l.color, intensity: l.intensity, range: l.range });
     p.rules = clone(scene.rules || []);
+    p.variables = clone(scene.variables || []);
     // keep an "all enemies defeated -> win" behaviour for classic shooter scenes
     if (scene.objective?.type === 'eliminate_all' && !p.rules.some((r) => r.when.event === 'enemies_cleared')) {
       p.rules.push({ id: 'r_menang', when: { event: 'enemies_cleared' }, do: [{ action: 'win' }] });

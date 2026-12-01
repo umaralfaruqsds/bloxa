@@ -118,7 +118,7 @@ public final class Shell extends BorderPane implements Navigator {
                 section("Social"),
                 nav(Route.FRIENDS, "Friends", Icons.FRIENDS), nav(Route.NOTIFICATIONS, "Notifications", Icons.BELL),
                 section("Create"),
-                nav(Route.DEVELOPER, "Developer", Icons.CODE),
+                nav(Route.DEVELOPER, "Create", Icons.SPARKLE),
                 nav(Route.ADMIN, "Admin", Icons.SHIELD),
                 Fx.spacer(),
                 nav(Route.SETTINGS, "Settings", Icons.SETTINGS));

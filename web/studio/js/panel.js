@@ -4,6 +4,11 @@ import {
 } from './catalog.js';
 import { EVENTS, ACTIONS, ACTION_OPTIONAL, SOUNDS } from '../../play/js/schema.js';
 import { sizeOf } from '../../play/js/logic.js';
+import { isBlockRule } from './blocks.js';
+import { COND_LEFT_LABEL } from './catalog.js';
+
+const B_ACTIONS = Object.keys(ACTION_LABEL).filter((k) => !['if', 'repeat', 'wait'].includes(k));
+const OP_SIGN = { '>=': '≥', '>': '>', '==': '=', '!=': '≠', '<': '<', '<=': '≤' };
 
 const SIZED = new Set(['block', 'stairs', 'hazard', 'door', 'mover', 'trampoline', 'checkpoint', 'finish', 'sign']);
 const COLORED = new Set(['block', 'stairs', 'hazard', 'door', 'mover', 'trampoline', 'checkpoint', 'finish', 'light']);
@@ -173,7 +178,15 @@ export class Panel {
     let w = EVENT_LABEL[r.when.event] || r.when.event;
     if (r.when.target) w += ` ${name(r.when.target)}`;
     if (r.when.count !== undefined) w += ` ${r.when.count}`;
-    const acts = r.do.map((a) => {
+    if (r.when.event === 'every') w += ` ${r.when.seconds} detik`;
+    const cond = (c) => (!c ? '?' : c.kind === 'touching' ? `menyentuh ${name(c.target)}` : `${c.left === 'var' ? c.name : COND_LEFT_LABEL[c.left]} ${OP_SIGN[c.op] || c.op} ${c.value}`);
+    const act = (a) => {
+      if (a.action === 'if') return `jika ${cond(a.cond)} { ${(a.then || []).map(act).join(', ') || '…'} }${(a.else || []).length ? ` lainnya { ${a.else.map(act).join(', ')} }` : ''}`;
+      if (a.action === 'repeat') return `ulangi ${a.times}× { ${(a.do || []).map(act).join(', ') || '…'} }`;
+      if (a.action === 'wait') return `tunggu ${a.seconds} detik`;
+      if (a.action === 'set_var') return `atur ${a.name} = ${a.value}`;
+      if (a.action === 'change_var') return `ubah ${a.name} ${a.amount >= 0 ? '+' : ''}${a.amount}`;
+      if (a.action === 'move_by') return `gerakkan ${name(a.target)} (${(a.by || []).join(', ')})`;
       let s = ACTION_LABEL[a.action] || a.action;
       if (a.target) s += ` ${name(a.target)}`;
       if (a.amount !== undefined) s += ` ${a.amount}`;
@@ -181,14 +194,19 @@ export class Panel {
       if (a.text) s += ` “${a.text}”`;
       if (a.sound) s += ` ${SOUND_LABEL[a.sound] || a.sound}`;
       return s;
-    });
-    return h('div', { class: 'rtext' }, h('b', {}, 'KETIKA '), w, h('br'), h('b', {}, 'MAKA '), acts.join(', '));
+    };
+    return h('div', { class: 'rtext' }, h('b', {}, 'KETIKA '), w, h('br'), h('b', {}, 'MAKA '), r.do.map(act).join(', ') || '(belum ada aksi)');
   }
 
   ruleCards(rules, newRule) {
     const out = [];
     for (const r of rules) {
       if (this.editing && this.editing.id === r.id) { out.push(this.ruleEditor()); continue; }
+      if (isBlockRule(r)) {
+        out.push(h('div', { class: 'rule', title: 'Aturan ini memakai blok kontrol' }, this.sentence(r),
+          h('button', { class: 'openblk', onclick: () => this.ui.openBlocks(r.id) }, '🧩 Buka di Blok kode')));
+        continue;
+      }
       out.push(h('div', { class: 'rule', onclick: () => { this.editing = JSON.parse(JSON.stringify(r)); this.render(); }, title: 'Klik untuk mengubah' }, this.sentence(r)));
     }
     if (this.editing && !rules.some((r) => r.id === this.editing.id)) out.push(this.ruleEditor());
@@ -228,6 +246,10 @@ export class Panel {
         if (r.when.count === undefined) r.when.count = 5;
         whenParams.push(this.num(r.when.count, (v) => { r.when.count = Math.max(0, Math.round(v)); }, 1, 0));
       }
+      if (p === 'seconds') {
+        if (r.when.seconds === undefined) r.when.seconds = 2;
+        whenParams.push(this.num(r.when.seconds, (v) => { r.when.seconds = Math.max(0.5, v); }, 0.5, 0.5, 3600), h('span', { class: 'unit' }, 'detik'));
+      }
     }
     const eventSel = this.select(Object.entries(EVENT_LABEL), r.when.event, (v) => {
       r.when = { event: v };
@@ -238,7 +260,7 @@ export class Panel {
       const need = [...(ACTIONS[a.action] || []), ...(ACTION_OPTIONAL[a.action] || [])];
       for (const p of need) {
         if (p === 'target') {
-          const types = a.action === 'open' || a.action === 'close' ? ['door'] : null;
+          const types = a.action === 'open' || a.action === 'close' ? ['door'] : a.action === 'move_by' ? ['block', 'hazard', 'door', 'mover', 'trampoline', 'checkpoint', 'finish', 'coin', 'sign'] : null;
           const opts = types ? allObjects(types) : this.objectOptions(() => true).filter(([id]) => this.doc.get(id).type !== 'spawn');
           if (!opts.length) { params.push(h('span', { class: 'warn' }, types ? 'Belum ada pintu' : 'Belum ada benda')); continue; }
           if (!a.target || !opts.some(([id]) => id === a.target)) a.target = opts[0][0];
@@ -257,9 +279,21 @@ export class Panel {
           params.push(this.num(a.seconds ?? 3, (v) => { a.seconds = Math.max(1, v); }, 1, 1, 3600), h('span', { class: 'unit' }, 'detik'));
         }
         if (p === 'sound') { if (!a.sound) a.sound = 'coin'; params.push(this.select(SOUNDS.map((s) => [s, SOUND_LABEL[s]]), a.sound, (v) => { a.sound = v; })); }
+        if (p === 'name') {
+          const vars = (this.doc.p.variables || []).map((v) => [v.name, v.name]);
+          if (!vars.length) { params.push(h('span', { class: 'warn' }, 'Buat variabel di panel Dunia')); continue; }
+          if (!a.name || !vars.some(([n]) => n === a.name)) a.name = vars[0][0];
+          params.push(this.select(vars, a.name, (v) => { a.name = v; }));
+        }
+        if (p === 'value') { if (a.value === undefined) a.value = 0; params.push(h('span', { class: 'unit' }, '='), this.num(a.value, (v) => { a.value = v; }, 1)); }
+        if (p === 'by') {
+          if (!a.by) a.by = [0, 2, 0];
+          params.push(...[0, 1, 2].map((i) => { const inp = this.num(a.by[i], (v) => { a.by[i] = v; }, 0.5, -200, 200); inp.title = 'XYZ'[i]; return inp; }));
+          if (a.seconds === undefined) a.seconds = 1;
+        }
       }
       return h('div', { class: 'arow' },
-        this.select(Object.entries(ACTION_LABEL), a.action, (v) => { r.do[i] = { action: v }; redraw(); }),
+        this.select(B_ACTIONS.map((k) => [k, ACTION_LABEL[k]]), a.action, (v) => { r.do[i] = { action: v }; redraw(); }),
         ...params,
         r.do.length > 1 ? h('button', { class: 'x', title: 'Hapus aksi', onclick: () => { r.do.splice(i, 1); redraw(); } }, '✕') : null);
     });
@@ -283,6 +317,37 @@ export class Panel {
         h('button', { class: 'primary', onclick: save }, 'Simpan'),
         h('button', { onclick: () => { this.editing = null; redraw(); } }, 'Batal'),
         exists ? h('button', { class: 'danger', onclick: () => { this.doc.removeRule(r.id); this.editing = null; redraw(); } }, 'Hapus') : null));
+  }
+
+  variablesEditor() {
+    const vars = this.doc.p.variables || [];
+    const save = (list) => this.doc.setVariables(list);
+    const rows = vars.map((v, i) => h('div', { class: 'varrow' },
+      h('input', { type: 'text', value: v.name, maxlength: 24, title: 'Nama', onfocus: () => { this.typing = true; },
+        onblur: (e) => { this.typing = false; const n = e.target.value.trim(); if (n && n !== v.name && /^[A-Za-z0-9_][A-Za-z0-9_ ]{0,23}$/.test(n) && !vars.some((x) => x.name === n)) this.renameVar(v.name, n); else this.blurred(); } }),
+      this.num(v.value || 0, (x) => { const l = vars.map((y) => ({ ...y })); l[i].value = x; save(l); }, 1),
+      h('label', { class: 'pcheck', title: 'Tampilkan di layar' }, h('input', { type: 'checkbox', checked: !!v.show, onchange: (e) => { const l = vars.map((y) => ({ ...y })); l[i].show = e.target.checked; save(l); } }), '👁'),
+      h('button', { class: 'x', title: 'Hapus variabel', onclick: () => save(vars.filter((_, j) => j !== i)) }, '✕')));
+    return h('div', { class: 'vars' }, ...rows,
+      h('button', { class: 'addrule', onclick: () => {
+        let n = 1; while (vars.some((v) => v.name === `Variabel ${n}`)) n++;
+        save([...vars, { name: `Variabel ${n}`, value: 0, show: true }]);
+      } }, '+ Variabel baru'));
+  }
+
+  renameVar(from, to) {
+    this.doc.snapshot();
+    const p = this.doc.p;
+    p.variables = p.variables.map((v) => (v.name === from ? { ...v, name: to } : v));
+    const walk = (list) => (list || []).forEach((a) => {
+      if (a.name === from) a.name = to;
+      if (a.cond && a.cond.name === from) a.cond.name = to;
+      if (typeof a.text === 'string') a.text = a.text.split(`{${from}}`).join(`{${to}}`);
+      walk(a.then); walk(a.else); walk(a.do);
+    });
+    for (const r of p.rules) walk(r.do);
+    for (const l of p.looseBlocks || []) walk(l.do);
+    this.doc.changed('change');
   }
 
   // ---- world panel ------------------------------------------------------------------------------
@@ -317,6 +382,9 @@ export class Panel {
         this.row('Langit', this.select(skyOpts, p.customEnv && p.sky === 'custom' ? 'custom' : p.sky, (v) => this.doc.setWorld(v === 'custom' ? { sky: 'custom' } : { sky: v, customEnv: null }))),
         this.row('Saat mati', this.select([['respawn', 'Kembali ke checkpoint'], ['lose', 'Kalah (game selesai)']], p.onDeath, (v) => this.doc.setWorld({ onDeath: v }))),
         this.row('Senjata awal', weapons),
+        h('h4', {}, 'Variabel'),
+        h('p', { class: 'phint' }, 'Angka yang bisa diubah aturan/blok, misal "Gelombang" atau "Kunci". Centang 👁 supaya terlihat di layar saat main. Pakai {nama} di pesan.'),
+        this.variablesEditor(),
         h('h4', {}, 'Aturan umum'),
         h('p', { class: 'phint' }, 'Aturan yang tidak terikat satu benda, misalnya saat game mulai atau saat waktu habis.'),
         ...this.ruleCards(globalRules, newGlobal),

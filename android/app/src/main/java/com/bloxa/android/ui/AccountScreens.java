@@ -105,7 +105,7 @@ final class AccountScreens {
             menu.addView(item(R.drawable.ic_bx_inventory, "Inventory", "Items you own", () -> m.push("inventory", m.style::inventory)), Ui.matchWidth());
             menu.addView(item(R.drawable.ic_bx_friends, "Friends", "Friends, requests and blocked players", () -> m.push("friends", m.social::friends)), Ui.matchWidth());
             menu.addView(item(R.drawable.ic_bx_bell, "Notifications", "Activity and rewards", () -> m.push("notifications", m.social::notifications)), Ui.matchWidth());
-            menu.addView(item(R.drawable.ic_bx_code, "Developer", "Your studio and games", () -> m.push("developer", this::developer)), Ui.matchWidth());
+            menu.addView(item(R.drawable.ic_bx_sparkle, "Create", "Make games — no developer application", () -> m.push("developer", this::developer)), Ui.matchWidth());
             menu.addView(item(R.drawable.ic_bx_settings, "Settings", "Account, privacy, notifications", () -> m.push("settings", this::settings)), Ui.matchWidth());
             Button signOut = Ui.button(m, "Sign out", Ui.Variant.DANGER, R.drawable.ic_bx_logout,
                     v -> m.confirm("Sign out?", "You'll need your email and password to sign in again on this device.", "Sign out", true, m::signOut));
@@ -237,63 +237,29 @@ final class AccountScreens {
     // ------------------------------------------------------------------ developer
 
     void developer() {
-        m.load("Developer", "dev.state", null, (JSONObject d) -> {
+        m.load("Create", "dev.state", null, (JSONObject d) -> {
             JSONObject perms = d.optJSONObject("permissions");
             JSONObject prof = d.optJSONObject("profile");
             if (perms != null && perms.optBoolean("can_publish")) return dashboard(prof, perms);
-            if (prof != null) return status(prof);
-            return applyForm();
+            return noAccess(prof);
         });
     }
 
-    private View applyForm() {
-        EditText studio = Ui.input(m, "Studio name", false);
-        EditText about = Ui.input(m, "What games do you want to make?", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        about.setMinLines(3);
-        EditText site = Ui.input(m, "https:// (optional)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        Button submit = Ui.button(m, "Submit application", Ui.Variant.PRIMARY, R.drawable.ic_bx_check, null);
-        submit.setOnClickListener(v -> {
-            String s = studio.getText().toString().trim(), w = site.getText().toString().trim();
-            if (s.length() < 2 || s.length() > 40) { Ui.invalid(m, studio, true); m.toast("Studio names are 2–40 characters.", true); return; }
-            if (!w.isEmpty() && !w.startsWith("https://")) { Ui.invalid(m, site, true); m.toast("Websites must start with https://", true); return; }
-            m.act(submit, "dev.apply", args("studio_name", s, "about", about.getText().toString(), "website", w), "Application sent!", x -> developer());
-        });
-        LinearLayout steps = Ui.card(m);
-        steps.addView(Ui.h3(m, "How it works"));
-        steps.addView(step(R.drawable.ic_bx_edit, "Apply", "Tell moderators about your studio."));
-        steps.addView(step(R.drawable.ic_bx_shield, "Get approved", "A moderator reviews every application."));
-        steps.addView(step(R.drawable.ic_bx_upload, "Publish", "Upload packages from BLOXA Desktop; every version is reviewed."));
-        LinearLayout form = Ui.card(m);
-        form.addView(Ui.h2(m, "Become a BLOXA developer"));
-        form.addView(Ui.field(m, "Studio name", studio, null), Ui.matchWidth());
-        form.addView(Ui.field(m, "About", about, null), Ui.matchWidth());
-        form.addView(Ui.field(m, "Website", site, null), Ui.matchWidth());
-        form.addView(submit, Ui.matchWidth());
-        return m.scroll(steps, form);
-    }
-
-    private View step(int icon, String title, String text) {
-        LinearLayout r = Ui.row(m, 12);
-        r.addView(Ui.iconCircle(m, icon, 36, Ui.ACCENT_HOVER));
-        LinearLayout t = Ui.column(m, 2);
-        t.addView(Ui.h3(m, title));
-        t.addView(Ui.muted(m, text));
-        r.addView(t, Ui.weight(1));
-        return r;
-    }
-
-    private View status(JSONObject prof) {
-        boolean rejected = "rejected".equals(prof.optString("application_status"));
+    /** Everyone gets creator access at signup; this only shows if a moderator paused it or while it is set up. */
+    private View noAccess(JSONObject prof) {
+        boolean revoked = prof != null && "revoked".equals(prof.optString("application_status"));
         LinearLayout c = Ui.card(m);
         LinearLayout top = Ui.row(m, 12);
-        top.addView(Ui.iconCircle(m, rejected ? R.drawable.ic_bx_info : R.drawable.ic_bx_clock, 44, rejected ? Ui.WARNING : Ui.ACCENT_HOVER));
+        top.addView(Ui.iconCircle(m, revoked ? R.drawable.ic_bx_shield : R.drawable.ic_bx_clock, 44, revoked ? Ui.WARNING : Ui.ACCENT_HOVER));
         LinearLayout t = Ui.column(m, 2);
-        t.addView(Ui.h2(m, prof.optString("studio_name")));
-        t.addView(Ui.muted(m, "Application " + prof.optString("application_status")));
+        t.addView(Ui.h2(m, revoked ? "Game creation is paused" : "Setting up creator access"));
+        t.addView(Ui.muted(m, revoked ? "A moderator paused it for this account" : "This only takes a moment"));
         top.addView(t, Ui.weight(1));
         c.addView(top, Ui.matchWidth());
-        c.addView(Ui.body(m, prof.isNull("review_note") ? "We'll notify you as soon as a moderator has reviewed it." : "Moderator note: " + prof.optString("review_note")));
-        if (rejected) c.addView(Ui.button(m, "Apply again", Ui.Variant.PRIMARY, R.drawable.ic_bx_edit, v -> m.setPage("Developer", applyForm())), Ui.matchWidth());
+        c.addView(Ui.body(m, revoked
+                ? (prof.isNull("review_note") ? "Contact BLOXA support if you think this is a mistake." : "Moderator note: " + prof.optString("review_note"))
+                : "Everyone on BLOXA can make games without applying. If this stays, sign out and sign in again."));
+        c.addView(Ui.button(m, "Refresh", Ui.Variant.SECONDARY, R.drawable.ic_bx_rotate, v -> developer()), Ui.matchWidth());
         return m.scroll(c);
     }
 
@@ -302,7 +268,7 @@ final class AccountScreens {
         head.addView(Ui.iconCircle(m, R.drawable.ic_bx_code, 44, Ui.ACCENT_HOVER));
         LinearLayout t = Ui.column(m, 2);
         t.addView(Ui.h2(m, prof != null ? prof.optString("studio_name") : "Your studio"));
-        t.addView(Ui.tag(m, "Approved developer", Ui.SUCCESS));
+        t.addView(Ui.tag(m, "Creator — no application needed", Ui.SUCCESS));
         head.addView(t, Ui.weight(1));
         LinearLayout tiles = Ui.column(m, 0);
         LinearLayout list = Ui.column(m, 10);
@@ -322,7 +288,7 @@ final class AccountScreens {
             cells.add(tile(Ui.compact(favs), "Favorites"));
             tiles.addView(Ui.grid(m, cells, 2, 10), Ui.matchWidth());
             list.removeAllViews();
-            if (games.length() == 0) list.addView(Ui.stateMessage(m, R.drawable.ic_bx_grid, "No games yet", "Create games and upload packages from BLOXA Desktop.", null));
+            if (games.length() == 0) list.addView(Ui.stateMessage(m, R.drawable.ic_bx_grid, "No games yet", "Open BLOXA Studio in the BLOXA Desktop app (Create → Buka BLOXA Studio) to build your first game — no coding needed.", null));
             for (int i = 0; i < games.length(); i++) {
                 JSONObject g = games.optJSONObject(i);
                 LinearLayout r = Ui.listRow(m, v -> m.push("dev_game:" + g.optString("id"), () -> devGame(g)), "Manage " + g.optString("title"));

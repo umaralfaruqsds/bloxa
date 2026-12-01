@@ -44,13 +44,17 @@ export const EVENT_LABEL = {
   enemies_cleared: 'semua musuh kalah',
   timer_done: 'waktu habis',
   player_died: 'pemain mati',
+  every: 'setiap',
 };
 
 export const ACTION_LABEL = {
   win: 'pemain menang', lose: 'pemain kalah', kill: 'pemain mati', respawn: 'kembali ke checkpoint',
   add_score: 'tambah skor', add_coins: 'tambah koin', open: 'buka', close: 'tutup',
   show: 'munculkan', hide: 'sembunyikan', message: 'tampilkan pesan', start_timer: 'mulai hitung mundur', sound: 'mainkan suara',
+  set_var: 'atur variabel', change_var: 'ubah variabel', move_by: 'gerakkan', teleport: 'pindahkan pemain ke',
+  wait: 'tunggu', repeat: 'ulangi', if: 'jika',
 };
+export const COND_LEFT_LABEL = { var: 'variabel', coins: 'koin', score: 'skor', health: 'nyawa', timer: 'sisa waktu' };
 
 export const SOUND_LABEL = { coin: 'Koin', win: 'Menang', lose: 'Kalah', alarm: 'Alarm', jump: 'Lompat', click: 'Klik' };
 
