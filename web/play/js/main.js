@@ -12,6 +12,7 @@ import { Enemies } from './enemies.js';
 import { Logic, expandScene } from './logic.js';
 import { PlayerAvatar, EMOTES } from './avatar.js';
 import { Multiplayer } from './net.js';
+import { ChatUI } from './chat.js';
 
 const $ = (s) => document.querySelector(s);
 const DEFAULT_PKG = 'games/operasi-pelabuhan.bloxa';
@@ -34,6 +35,7 @@ class Game {
     this.canvas = $('#view');
     this.audio = new GameAudio();
     this.hud = new Hud();
+    this.chat = new ChatUI(this);
     this.input = new Input(this.canvas, $('#touch'));
     this.state = 'menu';
     this.time = 0;
@@ -50,7 +52,7 @@ class Game {
     this.camera.rotation.order = 'YXZ';
     this.viewmodel = new ViewModel(innerWidth / innerHeight);
     addEventListener('resize', () => this.resize());
-    this.input.onLockChange = (locked) => { if (!locked && this.state === 'playing') this.pause(); };
+    this.input.onLockChange = (locked) => { if (!locked && this.state === 'playing' && !this.chatting) this.pause(); };
     this.input.onPause = () => { if (this.state === 'playing') this.pause(); };
     // emote menu (G / 😀): number keys on desktop, taps on touch screens
     const em = $('[data-emotes]');
@@ -188,6 +190,7 @@ class Game {
 
   pause() {
     if (this.state !== 'playing') return;
+    this.chat.close();
     this.state = 'paused';
     this.input.enabled = false;
     showMenu('pause', this);
@@ -365,7 +368,7 @@ class Game {
     if (this.fpsAcc > 0.5) { this.fps = Math.round(this.fpsN / this.fpsAcc); this.fpsAcc = 0; this.fpsN = 0; }
 
     // pointer lock can be refused (e.g. resuming too quickly after Esc): fall back to the pause menu
-    if (this.state === 'playing' && !this.input.isTouch && !this.input.locked) {
+    if (this.state === 'playing' && !this.input.isTouch && !this.input.locked && !this.chatting) {
       this.unlockedFor = (this.unlockedFor || 0) + dt;
       if (this.unlockedFor > 0.8) { this.unlockedFor = 0; this.pause(); }
     } else this.unlockedFor = 0;
@@ -379,6 +382,7 @@ class Game {
       if (inp.take('KeyO') || inp.take('ZoomOut')) this.camDist = Math.min(14, this.camDist + 2);
       if (!this.player.inventory.length && inp.wheel) { this.camDist = Math.max(0, Math.min(14, this.camDist + inp.wheel * 1.5)); inp.wheel = 0; }
       if (inp.take('KeyG') || inp.take('EmoteMenu')) this.hud.emoteMenu(!this.hud.emoteOpen);
+      if ((inp.take('Enter') || inp.take('KeyT')) && this.chat.available) this.chat.open();
       if (this.hud.emoteOpen) {
         EMOTES.forEach((em, i) => { if (inp.take(`Digit${i + 1}`)) this.setEmote(em.key); });
         if (inp.take('Escape')) this.hud.emoteMenu(false);

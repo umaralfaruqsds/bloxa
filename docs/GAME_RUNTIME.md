@@ -140,11 +140,24 @@ Desktop or Android app with a signed-in account:
   tags and smoothed between updates.
 * Each player still runs their own copy of the world (coins, doors, enemies, logic are local; no PvP).
 * Authorization: migration 0014 policies on `realtime.messages` (`private.can_join_game_room`): active account +
-  well-formed topic of a published game. There is **no chat** yet (planned with filter/report/block); voice chat is
-  not planned (child safety).
+  well-formed topic of a published game.
 * Studio test play and the website stay offline (single-player).
 * Code: `web/play/js/net.js`.
 
+### Safe chat (text only)
+* Enter / T (or the 💬 button) opens chat; Esc closes. Max 120 characters.
+* Players never broadcast chat themselves: the player calls `public.send_chat(game, room, text)` (PostgREST, user JWT).
+  The server checks active account + published game + mute + rate limit (6 per 15 s), **censors** bad words with
+  `***` (`private.chat_terms`, normalized so `4nj1ng`, `anjiiing`, `f.u.c.k` are caught; short words only as whole words
+  so `pantai`, `asuransi` stay clean), hides phone numbers (8+ digits) and links, then sends the message with
+  `realtime.send` to the private topic `chat:<game id>:<room>`. Players may only **read** that topic (migration 0015).
+* Strikes for bad words: 1st = warning, 2nd = chat muted **1 hour**, 3rd and later = muted **4 hours**; strikes are
+  forgotten after 24 h without a new one. Messages are kept 7 days as evidence for reports.
+* Click a name → 🚩 Laporkan (reason; goes to Admin → user reports with the message and recent lines) or 🚫 Blokir
+  (existing `blocked_users`; their messages are hidden). A safety tip is shown the first time chat opens.
+* `private.text_is_clean` (usernames, bios, AI prompts…) uses the same word list.
+* **No voice chat** (child safety: it would mean recording children's voices, and filters cannot catch grooming).
+
 ## Not yet
-Shared world state between players (coins, enemies), chat, custom textures/models/audio from the package (paths are
+Shared world state between players (coins, enemies), custom textures/models/audio from the package (paths are
 validated but the player uses its built-in presets).

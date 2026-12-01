@@ -124,6 +124,21 @@
     .emotes button i { font-style: normal; font-size: 30px; }
     .emotes button small { color: var(--muted); }
     .netstatus { position: absolute; left: 24px; top: 78px; background: rgba(10,11,15,.6); padding: 6px 11px; border-radius: 9px; font-size: 14px; font-weight: 600; }
+    .chatbtn { position: absolute; left: 24px; top: 116px; pointer-events: auto; font-size: 20px; width: 44px; height: 40px; padding: 0; line-height: 40px; text-align: center; border-radius: 10px; border: 0; background: rgba(10,11,15,.6); color: #fff; cursor: pointer; }
+    .chat { position: absolute; left: 76px; top: 116px; width: min(440px, 60vw); font-size: 15px; }
+    .chatlog { max-height: 190px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; scrollbar-width: none; }
+    .cline { background: rgba(10,11,15,.55); padding: 4px 9px; border-radius: 8px; line-height: 1.35; overflow-wrap: anywhere; transition: opacity .6s; }
+    .cline.sys { color: #ffd479; }
+    .cline.mine .cname { color: #8fd3ff; }
+    .cline.old { opacity: 0; }
+    .chat.open .cline.old { opacity: 1; }
+    .chat.open .chatlog { pointer-events: auto; background: rgba(10,11,15,.25); border-radius: 10px; }
+    .cname { all: unset; font-weight: 700; color: #ffb36b; cursor: pointer; }
+    .chatform input { margin-top: 6px; width: 100%; box-sizing: border-box; pointer-events: auto; font: inherit; padding: 9px 11px; border-radius: 9px; border: 2px solid #8fd3ff; background: rgba(10,11,15,.85); color: #fff; outline: none; }
+    .chatmenu { position: fixed; z-index: 5; pointer-events: auto; display: flex; flex-direction: column; gap: 6px; min-width: 210px; padding: 10px; border-radius: 12px; background: #15171f; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+    .chatmenu .cmtitle { font-weight: 700; color: #ffb36b; padding: 2px 4px 4px; }
+    .chatmenu button { font: inherit; text-align: left; padding: 9px 11px; border-radius: 8px; border: 0; background: #262a36; color: #fff; cursor: pointer; }
+    .chatmenu button:hover { background: #343a4b; }
     .camhint { position: absolute; right: 22px; bottom: 120px; font-size: 12px; color: #c3c7cf; opacity: .75; }
     body.touchui .camhint { display: none; }
   </style>
@@ -147,6 +162,14 @@
     <div class="stats-bar" data-stats hidden></div>
     <div class="emotes" data-emotes hidden></div>
     <div class="netstatus" data-net hidden></div>
+    <button class="chatbtn" data-chatbtn type="button" hidden title="Chat (Enter / T)">💬</button>
+    <div class="chat" data-chat hidden>
+      <div class="chatlog" data-chatlog aria-live="polite"></div>
+      <form class="chatform" data-chatform hidden autocomplete="off">
+        <input data-chatinput maxlength="120" placeholder="Tulis pesan… (Enter kirim · Esc batal)" enterkeyhint="send" spellcheck="false">
+      </form>
+    </div>
+    <div class="chatmenu" data-chatmenu hidden></div>
     <div class="camhint" data-camhint>I / O: zoom kamera · G: emote</div>
     <div class="banner" data-banner hidden></div>
     <div class="fps" data-fps></div>

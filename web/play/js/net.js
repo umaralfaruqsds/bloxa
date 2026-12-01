@@ -50,12 +50,16 @@ export class Multiplayer {
     this.lastSent = '';
     this.lastSentAt = 0;
     this.status = 'menghubungkan…';
+    this.blocked = new Set();   // people I blocked: their chat is hidden
+    this.chatReady = false;
   }
 
   get topic() { return `realtime:game:${this.s.gameId}:${this.room}`; }
+  get chatTopic() { return `realtime:chat:${this.s.gameId}:${this.room}`; }
   get joined() { return this.state === 'joined' && this.tracked; }
 
   start() {
+    this.loadBlocked();
     this.connect();
     this.tokenTimer = setInterval(() => this.refreshToken(), 15 * 60 * 1000);
     this.onHide = () => this.stop();   // leave the room right away when the window closes
@@ -71,6 +75,7 @@ export class Multiplayer {
     try { this.ws?.close(); } catch { /* ignore */ }
     for (const key of [...this.remotes.keys()]) this.removeRemote(key);
     this.g.hud.netStatus(null);
+    this.setChat(false);
   }
 
   connect() {
@@ -87,6 +92,7 @@ export class Multiplayer {
     ws.onmessage = (e) => { try { this.onMessage(JSON.parse(e.data)); } catch { /* ignore malformed frames */ } };
     ws.onclose = () => {
       clearInterval(this.hb);
+      this.setChat(false);
       this.state = 'closed';
       if (!this.closing && !this.failed) this.reconnect();
     };
@@ -125,6 +131,8 @@ export class Multiplayer {
 
   nextRoom() {
     this.push(this.topic, 'phx_leave', {});
+    if (this.chatJoinRef) this.push(this.chatTopic, 'phx_leave', {}, this.chatJoinRef);
+    this.setChat(false);
     for (const key of [...this.remotes.keys()]) this.removeRemote(key);
     if (++this.room > MAX_ROOMS) { this.fail('semua ruangan penuh'); return; }
     this.join();
@@ -137,11 +145,12 @@ export class Multiplayer {
   }
 
   onMessage(m) {
+    if (m && m.topic === this.chatTopic) { this.onChatChannel(m); return; }
     if (!m || m.topic !== this.topic) return;
     switch (m.event) {
       case 'phx_reply':
         if (m.ref === this.joinRef) {
-          if (m.payload && m.payload.status === 'ok') this.state = 'joined';
+          if (m.payload && m.payload.status === 'ok') { this.state = 'joined'; this.joinChat(); }
           else this.fail(m.payload?.response?.reason ? 'akses ditolak' : 'tidak bisa masuk ruangan');
         }
         break;
@@ -240,6 +249,72 @@ export class Multiplayer {
     } catch { /* keep the old token; the channel closes if it expires */ }
   }
 
+  // ---- safe chat (server-filtered; players can only READ the chat topic) ----
+  joinChat() {
+    this.chatJoinRef = String(++this.ref);
+    this.ws.send(JSON.stringify({
+      topic: this.chatTopic,
+      event: 'phx_join',
+      payload: { config: { broadcast: { ack: false, self: false }, presence: { enabled: false }, postgres_changes: [], private: true },
+        access_token: this.s.accessToken },
+      ref: this.chatJoinRef,
+      join_ref: this.chatJoinRef,
+    }));
+  }
+
+  setChat(on) {
+    this.chatReady = on;
+    this.g.chat?.setAvailable(on);
+  }
+
+  onChatChannel(m) {
+    if (m.event === 'phx_reply' && m.ref === this.chatJoinRef) { this.setChat(!!(m.payload && m.payload.status === 'ok')); return; }
+    if (m.event === 'phx_error' || m.event === 'phx_close') { this.setChat(false); return; }
+    if (m.event !== 'broadcast' || !m.payload || m.payload.event !== 'chat') return;
+    const p = m.payload.payload;
+    if (!p || typeof p.k !== 'string' || typeof p.text !== 'string' || p.text.length > 200) return;
+    if (p.k === this.s.userId || this.blocked.has(p.k)) return;
+    this.g.chat?.add({ id: typeof p.id === 'string' ? p.id : null, k: p.k, name: typeof p.name === 'string' ? p.name : 'Pemain', text: p.text });
+  }
+
+  /** PostgREST call as the signed-in player; throws an Error with the server's friendly message. */
+  async rest(path, body) {
+    const r = await fetch(`${this.s.supabaseUrl}/rest/v1/${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { apikey: this.s.publishableKey, Authorization: `Bearer ${this.s.accessToken}`, 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }).catch(() => null);
+    if (!r) throw new Error('Tidak ada koneksi internet.');
+    const data = await r.json().catch(() => null);
+    if (!r.ok) {
+      const friendly = data && typeof data.details === 'string' && data.details ? data.details
+        : r.status === 401 ? 'Sesi habis. Keluar lalu masuk lagi ke game.' : 'Gagal. Coba lagi.';
+      throw new Error(friendly);
+    }
+    return data;
+  }
+
+  sendChat(text) {
+    return this.rest('rpc/send_chat', { p_game_id: this.s.gameId, p_room: this.room, p_text: text });
+  }
+
+  async report(messageId, reason) {
+    if (!messageId) throw new Error('Pesan ini tidak bisa dilaporkan.');
+    await this.rest('rpc/report_chat_message', { p_message_id: messageId, p_reason: reason });
+  }
+
+  async block(userId) {
+    await this.rest('rpc/block_user', { p_user_id: userId });
+    this.blocked.add(userId);
+  }
+
+  async loadBlocked() {
+    try {
+      const rows = await this.rest('blocked_users?select=blocked_id');
+      if (Array.isArray(rows)) for (const r of rows) if (r && typeof r.blocked_id === 'string') this.blocked.add(r.blocked_id);
+    } catch { /* chat still works; blocked people just are not pre-hidden */ }
+  }
+
   fail(reason) {
     if (this.failed) return;
     this.failed = true;
@@ -247,6 +322,7 @@ export class Multiplayer {
     clearInterval(this.hb);
     try { this.ws?.close(); } catch { /* ignore */ }
     for (const key of [...this.remotes.keys()]) this.removeRemote(key);
+    this.setChat(false);
     this.g.hud.netStatus(`👥 offline (${reason})`);
   }
 
