@@ -33,6 +33,7 @@ export class Player {
     this.crouching = false;
     this.dead = false;
     this.stats = { shots: 0, hits: 0, heads: 0, kills: 0 };
+    this.deaths = 0;
     this.inventory = [];
     for (const id of p.loadout || []) this.give(id);
     this.slot = 0;
@@ -351,6 +352,7 @@ export class Player {
     if (this.dead) return;
     this.health = 0;
     this.dead = true;
+    this.deaths++;
     this.lastHurt = this.game.time;
     this.game.hud.damage(null, this);
     this.game.audio.hurt();
@@ -379,6 +381,7 @@ export class Player {
     if (this.health <= 0) {
       this.health = 0;
       this.dead = true;
+      this.deaths++;
       this.game.onPlayerDeath();
     }
   }

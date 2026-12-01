@@ -82,6 +82,7 @@ export class Input {
 
   setupTouch(root) {
     root.hidden = false;
+    document.body.classList.add('touchui');
     const stick = root.querySelector('[data-stick]');
     const knob = root.querySelector('[data-knob]');
     let stickId = null, sx = 0, sy = 0;
@@ -116,6 +117,9 @@ export class Input {
     btn('switch', () => this.pressed.add('SwitchNext'));
     btn('use', () => this.pressed.add('KeyE'));
     btn('pause', () => this.onPause?.());
+    btn('zoomin', () => this.pressed.add('ZoomIn'));
+    btn('zoomout', () => this.pressed.add('ZoomOut'));
+    btn('emote', () => this.pressed.add('EmoteMenu'));
 
     root.addEventListener('touchstart', (e) => {
       if (!this.enabled) return;

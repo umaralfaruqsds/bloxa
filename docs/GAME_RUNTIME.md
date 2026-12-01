@@ -81,6 +81,15 @@ server (`private.validate_manifest`): allowed paths only, no `scripts`, `max_pla
 * Enemies with `y > 0.3` or `static: true` hold position (towers, rooftops); others patrol and path-find on the ground.
 * Limits: 5000 blocks, 200 enemies.
 
+## Player comfort features
+Third-person camera with zoom (`I` / `O`, mouse wheel when no weapon, 🔍 buttons on touch; weapon-less games start in
+third person), collision-aware so it never looks through walls; the player's own blocky character (`avatar.js`) with
+walk animation and 5 emotes (`G` / 😀: Lambai, Joget, Tepuk tangan, Hore, Duduk); local best time per game and badges
+(first win, flawless, all coins, 5 headshots, under a minute) shown on the win screen.
+
+Studio custom objects: multi-select (Shift+click / "Pilih banyak"), groups that move/rotate/duplicate together,
+"⭐ Simpan jadi benda buatan" → reusable custom objects in the hotbar ("Buatanku", kept on the device, across games).
+
 ## Engine features
 Hitscan ballistics with spread/bloom, recoil, damage fall-off and head/body/leg multipliers; ADS and scoped zoom with
 sway (Shift holds breath); reload/bolt timings; AABB collision with step-up stairs; enemy perception (view cone,

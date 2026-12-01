@@ -54,8 +54,42 @@ export class Panel {
   }
 
   render() {
+    const ids = this.editor.selectedIds ? this.editor.selectedIds() : [];
+    if (ids.length > 1) { this.root.replaceChildren(this.multiPanel(ids)); return; }
     const o = this.id ? this.doc.get(this.id) : null;
     this.root.replaceChildren(o ? this.objectPanel(o) : this.worldPanel());
+  }
+
+  // ---- several objects selected --------------------------------------------------------------
+  multiPanel(ids) {
+    const objs = ids.map((id) => this.doc.get(id)).filter(Boolean);
+    const grouped = objs.length > 1 && objs.every((o) => o.group && o.group === objs[0].group);
+    const colorable = objs.filter((o) => COLORED.has(o.type));
+    const texturable = objs.filter((o) => TEXTURED.has(o.type));
+    const nameIn = h('input', { type: 'text', maxlength: 30, placeholder: 'Nama, mis. Pohon, Mobil, Rumah', onfocus: () => { this.typing = true; }, onblur: () => { this.typing = false; } });
+    const body = [
+      h('p', { class: 'phint' }, 'Gabungkan benda-benda ini menjadi BENDA BUATANMU sendiri. Nanti muncul di baris bawah (⭐ Buatanku) dan bisa ditaruh berkali-kali, juga di game lain.'),
+      this.row('Nama benda', nameIn),
+      h('button', { class: 'primary', onclick: () => this.ui.savePrefab(objs, nameIn.value.trim() || 'Benda buatanku') }, '⭐ Simpan jadi benda buatan'),
+      grouped
+        ? h('button', { onclick: () => { this.doc.ungroup(ids); this.ui.toast('Kelompok dipisah — benda bisa digeser sendiri-sendiri'); } }, '✂ Pisahkan kelompok')
+        : h('button', { onclick: () => { this.doc.groupIds(ids); this.ui.toast('Dikelompokkan — sekarang bergerak bersama'); } }, '🔗 Kelompokkan (bergerak bersama)'),
+    ];
+    if (colorable.length) {
+      body.push(this.row('Warna semua', h('div', { class: 'swatches' }, ...COLORS.map((c) => h('button', { class: 'sw', style: `background:${c}`, title: c,
+        onclick: () => this.doc.updateMany(Object.fromEntries(colorable.map((o) => [o.id, { color: c }]))) })))));
+    }
+    if (texturable.length) {
+      body.push(this.row('Bahan semua', this.select([['', '— pilih —'], ...MATERIAL_ORDER.map((m) => [m, MATERIAL_LABEL[m] || m])], '',
+        (v) => { if (v) this.doc.updateMany(Object.fromEntries(texturable.map((o) => [o.id, { material: v }]))); })));
+    }
+    return h('div', { class: 'pwrap' },
+      h('div', { class: 'phead' }, h('span', { class: 'picon' }, grouped ? '🔗' : '☑'),
+        h('div', {}, h('div', { class: 'ptitle' }, `${objs.length} benda dipilih`), h('div', { class: 'psub' }, grouped ? 'Satu kelompok' : 'Shift+klik (atau "Pilih banyak") untuk menambah/mengurangi'))),
+      h('div', { class: 'pbody' }, ...body),
+      h('div', { class: 'pactions' },
+        h('button', { onclick: () => this.ui.duplicateSelection() }, '⧉ Duplikat'),
+        h('button', { class: 'danger', onclick: () => this.ui.deleteSelection() }, '🗑 Hapus')));
   }
 
   blurred() {

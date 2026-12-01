@@ -109,28 +109,78 @@ function updateHint() {
   $('#tools').hidden = !editor.selected || !!editor.placing;
   $('#tMove').classList.toggle('on', editor.mode === 'move');
   $('#tSize').classList.toggle('on', editor.mode === 'size');
-  for (const b of document.querySelectorAll('.item')) b.classList.toggle('on', editor.placing && b.dataset.idx === String(CATALOG.indexOf(editor.placing)));
+  for (const b of document.querySelectorAll('.item')) {
+    b.classList.toggle('on', !!editor.placing && (b.dataset.idx === String(CATALOG.indexOf(editor.placing)) || (!!editor.placing.prefab && b.dataset.prefab === editor.placing.prefab.id)));
+  }
+  $('#tMulti').classList.toggle('on', !!editor.multiAdd);
+  const n = editor.selectedIds().length;
+  if (n > 1 && !editor.placing) hint.innerHTML = `<b>${n} benda dipilih</b> · geser untuk memindah bersama · simpan jadi ⭐ benda buatan di panel kanan`;
 }
 
 function setMode(m) { editor.mode = m; editor.updateSelection(); updateHint(); }
 
+/** Turns the selection 90° clockwise (as seen from above) around its centre. */
 function rotateSelected() {
-  const o = doc.get(editor.selected);
-  if (!o) return;
-  const patch = {};
-  if (o.size && !['sign'].includes(o.type)) patch.size = [o.size[2], o.size[1], o.size[0]];
-  if ('yaw' in o || ['sign', 'spawn', 'enemy'].includes(o.type)) patch.yaw = ((o.yaw || 0) + 90) % 360;
-  if (o.type === 'stairs') { patch.rot = ((o.rot || 0) + 90) % 360; }
-  if (o.type === 'mover' && o.move) patch.move = [-o.move[2], o.move[1], o.move[0]];
-  doc.update(o.id, patch);
+  const ids = editor.selectedIds();
+  if (!ids.length) return;
+  const c = editor.boundsOf(ids).center;
+  const patches = {};
+  for (const id of ids) {
+    const o = doc.get(id);
+    const patch = {};
+    if (o.size && !['sign'].includes(o.type)) patch.size = [o.size[2], o.size[1], o.size[0]];
+    if ('yaw' in o || ['sign', 'spawn', 'enemy'].includes(o.type)) patch.yaw = ((o.yaw || 0) + 90) % 360;
+    if (o.type === 'stairs') patch.rot = ((o.rot || 0) + 90) % 360;
+    if (o.type === 'mover' && o.move) patch.move = [-o.move[2], o.move[1], o.move[0]];
+    if (ids.length > 1) {
+      const dx = o.pos[0] - c.x, dz = o.pos[2] - c.z;
+      patch.pos = [+(c.x - dz).toFixed(3), o.pos[1], +(c.z + dx).toFixed(3)];
+    }
+    patches[id] = patch;
+  }
+  doc.updateMany(patches);
+  editor.updateSelection();
 }
 
 function deleteSelected() {
-  const o = doc.get(editor.selected);
-  if (!o) return;
-  doc.remove(o.id);
+  const ids = editor.selectedIds();
+  if (!ids.length) return;
+  const label = ids.length > 1 ? `${ids.length} benda` : displayName(doc.get(ids[0]));
+  doc.removeMany(ids);
   editor.select(null);
-  toast(`${displayName(o)} dihapus — Ctrl+Z untuk mengembalikan`);
+  toast(`${label} dihapus — Ctrl+Z untuk mengembalikan`);
+}
+
+function duplicateSelected() {
+  const ids = doc.duplicateMany(editor.selectedIds());
+  if (ids.length) editor.selectMany(ids);
+}
+
+// ---- custom objects ("⭐ Buatanku") — kept on this device so they work in every game ---------------
+const PREFABS = 'bloxa.studio.prefabs';
+function prefabLibrary() {
+  let lib = [];
+  try { lib = JSON.parse(localStorage.getItem(PREFABS) || '[]'); } catch { lib = []; }
+  for (const pf of doc.p.prefabs || []) if (!lib.some((x) => x.id === pf.id)) lib.push(pf);
+  return lib;
+}
+function savePrefab(objs, name) {
+  const pf = Doc.makePrefab(objs, name);
+  if (!pf.parts.length) { toast('Pilih benda selain titik mulai', true); return; }
+  if (pf.parts.length > 200) { toast('Benda buatan maksimal 200 bagian', true); return; }
+  const lib = prefabLibrary().filter((x) => x.id !== pf.id);
+  lib.push(pf);
+  try { localStorage.setItem(PREFABS, JSON.stringify(lib.slice(-60))); } catch { /* full: still kept in this project */ }
+  doc.p.prefabs = [...(doc.p.prefabs || []), pf];
+  if (!objs.every((o) => o.group && o.group === objs[0].group)) doc.groupIds(objs.map((o) => o.id));
+  buildDock();
+  toast(`⭐ "${pf.name}" tersimpan di Buatanku (baris bawah, paling kanan)`);
+}
+function removePrefab(id) {
+  const lib = prefabLibrary().filter((x) => x.id !== id);
+  try { localStorage.setItem(PREFABS, JSON.stringify(lib)); } catch { /* ignore */ }
+  doc.p.prefabs = (doc.p.prefabs || []).filter((x) => x.id !== id);
+  buildDock();
 }
 
 // ---- actions ------------------------------------------------------------------------------------
@@ -242,6 +292,7 @@ async function upload() {
 // ---- boot -------------------------------------------------------------------------------------------
 function buildDock() {
   const dock = $('#dock');
+  dock.replaceChildren();
   CATALOG.forEach((entry, i) => {
     const b = document.createElement('button');
     b.className = 'item';
@@ -258,6 +309,28 @@ function buildDock() {
     };
     dock.append(b);
   });
+  const lib = prefabLibrary();
+  const sep = document.createElement('div');
+  sep.className = 'docksep';
+  sep.textContent = lib.length ? '⭐ Buatanku' : '⭐ Buatanku: pilih beberapa benda (Shift+klik) → Simpan jadi benda buatan';
+  dock.append(sep);
+  for (const pf of lib) {
+    const entry = { type: 'prefab', prefab: pf, label: pf.name, icon: '⭐', props: { size: pf.size } };
+    const b = document.createElement('button');
+    b.className = 'item mine';
+    b.dataset.prefab = pf.id;
+    b.title = `Taruh ${pf.name} (${pf.parts.length} bagian)`;
+    b.innerHTML = '<i>⭐</i><span></span><em title="Hapus dari Buatanku">✕</em>';
+    b.querySelector('span').textContent = pf.name;
+    b.querySelector('em').onclick = (ev) => { ev.stopPropagation(); if (confirm(`Hapus "${pf.name}" dari Buatanku? Benda yang sudah ditaruh tidak ikut terhapus.`)) removePrefab(pf.id); };
+    b.onclick = () => {
+      if (editor.placing && editor.placing.prefab && editor.placing.prefab.id === pf.id) editor.cancelPlacing();
+      else { editor.select(null); editor.startPlacing(entry); }
+      updateHint();
+      $('#viewport').focus();
+    };
+    dock.append(b);
+  }
 }
 
 function bindKeys() {
@@ -278,7 +351,8 @@ function bindKeys() {
     if (isTyping()) return;
     if (ctrl && e.code === 'KeyZ') { e.preventDefault(); if (e.shiftKey) doc.redo(); else doc.undo(); return; }
     if (ctrl && e.code === 'KeyY') { e.preventDefault(); doc.redo(); return; }
-    if (ctrl && e.code === 'KeyD') { e.preventDefault(); const c = doc.duplicate(editor.selected); if (c) editor.select(c.id); return; }
+    if (ctrl && e.code === 'KeyD') { e.preventDefault(); duplicateSelected(); return; }
+    if (ctrl && e.code === 'KeyG') { e.preventDefault(); const ids = editor.selectedIds(); if (ids.length > 1) { doc.groupIds(ids); toast('Dikelompokkan'); } return; }
     if (e.code === 'Delete' || e.code === 'Backspace') { e.preventDefault(); deleteSelected(); return; }
     if (e.code === 'Escape') { if (editor.placing) editor.cancelPlacing(); else editor.select(null); updateHint(); return; }
     if (e.code === 'KeyF') editor.focus();
@@ -293,11 +367,14 @@ function narrow() { return innerWidth <= 1000; }
 async function boot() {
   editor = new Editor($('#viewport'), doc, {
     onSelect: (id) => { panel?.show(id); updateHint(); if (id && narrow()) $('#panel').classList.add('open'); },
-    onPlaced: (o, rule) => { if (rule) toast(`${displayName(o)} ditaruh — aturan otomatis ditambahkan (lihat tab Aturan)`); },
+    onPlaced: (o, rule, entry) => {
+      if (entry && entry.prefab) toast(`⭐ ${entry.prefab.name} ditaruh`);
+      else if (rule) toast(`${displayName(o)} ditaruh — aturan otomatis ditambahkan (lihat tab Aturan)`);
+    },
   });
   blocks = new BlockEditor($('#blocks'), () => doc, { toast });
   blocks.onClose = () => { panel.render(); $('#viewport').focus(); };
-  panel = new Panel($('#panel'), doc, editor, { toast, openBlocks: (rid) => blocks.open(rid) });
+  panel = new Panel($('#panel'), doc, editor, { toast, openBlocks: (rid) => blocks.open(rid), savePrefab, duplicateSelection: duplicateSelected, deleteSelection: deleteSelected });
   doc.on(onDocChange);
   doc.on(() => blocks.render());
   $('#blocksBtn').onclick = () => blocks.open();
@@ -342,7 +419,8 @@ async function boot() {
   $('#tMove').onclick = () => setMode('move');
   $('#tSize').onclick = () => setMode('size');
   $('#tRot').onclick = rotateSelected;
-  $('#tDup').onclick = () => { const c = doc.duplicate(editor.selected); if (c) editor.select(c.id); };
+  $('#tDup').onclick = duplicateSelected;
+  $('#tMulti').onclick = () => { editor.multiAdd = !editor.multiAdd; updateHint(); toast(editor.multiAdd ? 'Pilih banyak: ketuk benda untuk menambah/mengurangi' : 'Pilih banyak dimatikan'); };
   $('#tDel').onclick = deleteSelected;
   panel.show(null);
 

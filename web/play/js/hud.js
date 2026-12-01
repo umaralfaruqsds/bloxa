@@ -14,7 +14,7 @@ export class Hud {
       hit: $('[data-hit]'), xhair: $('[data-xhair]'), vignette: $('[data-vignette]'), dmg: $('[data-dmg]'), scope: $('[data-scope]'),
       prompt: $('[data-prompt]'), msg: $('[data-msg]'), compass: $('[data-compass]'), fps: $('[data-fps]'),
       useBtn: document.querySelector('[data-btn="use"]'),
-      ammo: $('.ammo'), stats: $('[data-stats]'), banner: $('[data-banner]'),
+      ammo: $('.ammo'), stats: $('[data-stats]'), banner: $('[data-banner]'), emotes: $('[data-emotes]'),
     };
     this.hitT = 0;
     this.vig = 0;
@@ -26,6 +26,11 @@ export class Hud {
   }
 
   show(v) { this.root.hidden = !v; }
+
+  emoteMenu(open) {
+    this.emoteOpen = !!open;
+    this.el.emotes.hidden = !open;
+  }
 
   weapon(w) {
     this.el.ammo.hidden = !w;

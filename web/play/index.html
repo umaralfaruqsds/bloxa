@@ -49,7 +49,9 @@
     .loading { color: var(--muted); }
 
     /* ---------- HUD ---------- */
-    #hud { font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
+    #hud { font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0,0,0,.8); z-index: 2; } /* above the touch layer; only the emote menu takes touches */
+    #touch { z-index: 1; }
+    .menu { z-index: 3; }
     .xhair { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
     .xhair i { position: absolute; background: rgba(255,255,255,.92); box-shadow: 0 0 2px rgba(0,0,0,.9); }
     .xhair .t, .xhair .b { width: 2px; height: 9px; left: -1px; }
@@ -113,6 +115,16 @@
     .tbtn[data-btn=switch] { right: 40px; bottom: 236px; width: 56px; height: 56px; }
     .tbtn[data-btn=use] { right: 230px; bottom: 130px; width: 60px; height: 60px; }
     .tbtn[data-btn=pause] { right: 16px; top: 16px; width: 44px; height: 44px; border-radius: 10px; }
+    .tbtn[data-btn=zoomin] { right: 72px; top: 16px; width: 48px; height: 44px; border-radius: 10px; font-size: 13px; }
+    .tbtn[data-btn=zoomout] { right: 128px; top: 16px; width: 48px; height: 44px; border-radius: 10px; font-size: 13px; }
+    .tbtn[data-btn=emote] { right: 184px; top: 16px; width: 48px; height: 44px; border-radius: 10px; font-size: 20px; }
+    .emotes { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 10px; pointer-events: auto;
+      background: rgba(10,11,15,.75); padding: 14px; border-radius: 16px; z-index: 5; }
+    .emotes button { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 92px; padding: 10px 6px; font-size: 13px; }
+    .emotes button i { font-style: normal; font-size: 30px; }
+    .emotes button small { color: var(--muted); }
+    .camhint { position: absolute; right: 22px; bottom: 120px; font-size: 12px; color: #c3c7cf; opacity: .75; }
+    body.touchui .camhint { display: none; }
   </style>
 </head>
 <body>
@@ -132,6 +144,8 @@
     <div class="hp"><span class="num" data-hp>100</span><span class="lbl">NYAWA</span><div class="bar"><i data-hpbar></i></div></div>
     <div class="ammo"><div class="wname" data-wname></div><div class="count" data-count></div><div class="mode" data-mode></div></div>
     <div class="stats-bar" data-stats hidden></div>
+    <div class="emotes" data-emotes hidden></div>
+    <div class="camhint" data-camhint>I / O: zoom kamera · G: emote</div>
     <div class="banner" data-banner hidden></div>
     <div class="fps" data-fps></div>
   </div>
@@ -146,6 +160,9 @@
     <div class="tbtn" data-btn="switch">GANTI</div>
     <div class="tbtn" data-btn="use" hidden>AMBIL</div>
     <div class="tbtn" data-btn="pause">II</div>
+    <div class="tbtn" data-btn="zoomin">🔍+</div>
+    <div class="tbtn" data-btn="zoomout">🔍−</div>
+    <div class="tbtn" data-btn="emote">😀</div>
   </div>
 
   <!-- start / pause / end -->

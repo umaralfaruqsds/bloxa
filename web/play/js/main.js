@@ -10,6 +10,7 @@ import { ViewModel } from './viewmodel.js';
 import { Player } from './player.js';
 import { Enemies } from './enemies.js';
 import { Logic, expandScene } from './logic.js';
+import { PlayerAvatar, EMOTES } from './avatar.js';
 
 const $ = (s) => document.querySelector(s);
 const DEFAULT_PKG = 'games/operasi-pelabuhan.bloxa';
@@ -50,6 +51,18 @@ class Game {
     addEventListener('resize', () => this.resize());
     this.input.onLockChange = (locked) => { if (!locked && this.state === 'playing') this.pause(); };
     this.input.onPause = () => { if (this.state === 'playing') this.pause(); };
+    // emote menu (G / 😀): number keys on desktop, taps on touch screens
+    const em = $('[data-emotes]');
+    em.replaceChildren(...EMOTES.map((e, i) => {
+      const b = document.createElement('button');
+      b.innerHTML = '<i></i><span></span><small></small>';
+      b.querySelector('i').textContent = e.icon;
+      b.querySelector('span').textContent = e.label;
+      b.querySelector('small').textContent = this.input.isTouch ? '' : `tombol ${i + 1}`;
+      b.addEventListener('click', () => this.setEmote(e.key));
+      b.addEventListener('touchstart', (ev) => { ev.preventDefault(); ev.stopPropagation(); this.setEmote(e.key); }, { passive: false });
+      return b;
+    }));
     this.build();
     this.loop = this.loop.bind(this);
     this.last = performance.now();
@@ -71,6 +84,12 @@ class Game {
     this.buildPickups();
     this.logic = new Logic(this, this.data);
     this.logicStarted = false;
+    this.avatar = new PlayerAvatar(this.scene);
+    // games without weapons (parkour, collect…) start in third person, shooters in first person
+    this.camDist = this.player.inventory.length ? 0 : 6;
+    this.camCur = this.camDist;
+    this.emote = null;
+    this.hud.emoteMenu(false);
     this.hud.objective(this.data.objective?.title || this.data.name || 'Main', this.enemies.alive, this.totalEnemies);
     this.hud.banner(null);
     this.elapsed = 0;
@@ -189,7 +208,26 @@ class Game {
     this.input.enabled = false;
     this.input.unlock();
     this.audio.sfx(won ? 'win' : 'lose');
+    this.records = won ? this.saveRecords() : null;
     showMenu(won ? 'win' : 'lose', this, text);
+  }
+
+  /** Local best time per game + badges (kept on this device). */
+  saveRecords() {
+    const key = `bloxa.record.${this.pkg.manifest.title}`;
+    const best = parseFloat(localStorage.getItem(key) || 'Infinity');
+    const newBest = this.elapsed < best;
+    if (newBest) localStorage.setItem(key, String(this.elapsed));
+    const badges = JSON.parse(localStorage.getItem('bloxa.badges') || '[]');
+    const earned = [];
+    const award = (id, label) => { if (!badges.includes(id)) { badges.push(id); earned.push(label); } };
+    award('first_win', '🥇 Menang pertama');
+    if (this.player.deaths === 0) award(`flawless:${this.pkg.manifest.title}`, `🛡️ Tanpa mati — ${this.pkg.manifest.title}`);
+    if (this.logic.totalCoins && this.logic.coins >= this.logic.totalCoins) award(`coins:${this.pkg.manifest.title}`, `🪙 Kolektor — ${this.pkg.manifest.title}`);
+    if (this.player.stats.heads >= 5) award('sharpshooter', '🎯 Jago tembak (5 tembakan kepala)');
+    if (this.elapsed < 60) award('speedy', '⚡ Kilat (menang di bawah 1 menit)');
+    localStorage.setItem('bloxa.badges', JSON.stringify(badges));
+    return { best: newBest ? this.elapsed : best, newBest, earned };
   }
 
   updatePickups() {
@@ -264,7 +302,29 @@ class Game {
       cam.fov += (targetFov + sprintFov - cam.fov) * Math.min(1, dt * 18 || 1);
       cam.updateProjectionMatrix();
     }
+    // third-person camera (zoom with I / O, mouse wheel without weapons, pinch buttons on touch)
+    const want = pl.ads > 0.3 ? 0 : Math.max(this.camDist, this.emote ? 4 : 0);
+    this.camCur += (want - this.camCur) * Math.min(1, dt * 10 || 1);
+    if (this.camCur > 0.3 && !pl.dead) {
+      const dir = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+      const back = dir.clone().negate();
+      const from = eye.clone().add(new THREE.Vector3(0, 0.25, 0));
+      let d = this.camCur;
+      const hit = this.world.raycast(from, back, d + 0.3);
+      if (hit) d = Math.max(0.2, hit.dist - 0.3); // never look through walls
+      cam.position.copy(from).addScaledVector(back, d);
+      // a little above and looking slightly down, so the character sits in the lower-middle of the screen
+      const lift = Math.min(1.2, d * 0.14);
+      if (!this.world.raycast(cam.position, new THREE.Vector3(0, 1, 0), lift + 0.2)) cam.position.y += lift;
+      cam.rotation.x -= Math.min(0.16, d * 0.03);
+    }
     this.world.sky.position.copy(cam.position);
+  }
+
+  setEmote(key) {
+    this.emote = key;
+    this.emoteStart = this.time;
+    this.hud.emoteMenu(false);
   }
 
   loop(now) {
@@ -285,13 +345,27 @@ class Game {
       this.time += dt;
       this.elapsed += dt;
       this.logic.pre(dt);
+      const inp = this.input;
+      if (inp.take('KeyI') || inp.take('ZoomIn')) this.camDist = Math.max(0, this.camDist - 2);
+      if (inp.take('KeyO') || inp.take('ZoomOut')) this.camDist = Math.min(14, this.camDist + 2);
+      if (!this.player.inventory.length && inp.wheel) { this.camDist = Math.max(0, Math.min(14, this.camDist + inp.wheel * 1.5)); inp.wheel = 0; }
+      if (inp.take('KeyG') || inp.take('EmoteMenu')) this.hud.emoteMenu(!this.hud.emoteOpen);
+      if (this.hud.emoteOpen) {
+        EMOTES.forEach((em, i) => { if (inp.take(`Digit${i + 1}`)) this.setEmote(em.key); });
+        if (inp.take('Escape')) this.hud.emoteMenu(false);
+      }
+      for (const em of EMOTES) if (inp.take(`Emote:${em.key}`)) this.setEmote(em.key);
       this.player.update(dt, this.input, settings.sens);
+      // moving or jumping ends an emote (after a short moment so the key press itself doesn't cancel it)
+      if (this.emote && this.time - this.emoteStart > 0.3 && ((this.player.speed || 0) > 0.6 || !this.player.onGround)) this.emote = null;
       this.enemies.update(dt);
       this.updatePickups();
       this.logic.post(dt);
       this.input.endFrame();
       this.applyCamera(dt);
       const pl = this.player;
+      this.avatar.update(dt, { pos: pl.pos, yaw: pl.yaw, speed: pl.speed || 0, onGround: pl.onGround, crouch: (1.8 - pl.height) / 0.65,
+        emote: this.emote, visible: this.camCur > 0.6, dead: pl.dead });
       const lowHp = pl.health / pl.maxHealth < 0.3 && !pl.dead;
       this.heartT = (this.heartT || 0) - dt;
       if (lowHp && this.heartT <= 0) { this.audio.heartbeat(); this.heartT = 0.9; }
@@ -307,7 +381,7 @@ class Game {
       this.viewmodel.update({
         dt, ads: easeInOut(pl.ads), moving: pl.onGround ? Math.min(1, (pl.speed || 0) / 4) : 0, sprint: pl.sprinting,
         reload: reloadP, boltT: pl.boltT, lookDX: pl.lastLook?.[0] || 0, lookDY: pl.lastLook?.[1] || 0,
-        hidden: !def || (def.scope && pl.ads > 0.9) || pl.dead,
+        hidden: !def || (def.scope && pl.ads > 0.9) || pl.dead || this.camCur > 0.3,
       });
       const wpn = pl.weapon;
       this.hud.message(pl.dead ? (this.data.player.on_death === 'respawn' ? 'Kamu jatuh! Kembali ke checkpoint…' : null)
@@ -381,6 +455,11 @@ function showMenu(kind, g, customText) {
     if (shooter) rows.push(['Musuh dilumpuhkan', `${g.totalEnemies - g.enemies.alive}/${g.totalEnemies}`], ['Akurasi', `${acc}%`], ['Tembakan kepala', `${s.heads}`]);
     if (g.logic.usesCoins) rows.push(['Koin', g.logic.totalCoins ? `${g.logic.coins}/${g.logic.totalCoins}` : `${g.logic.coins}`]);
     if (g.logic.usesScore) rows.push(['Skor', `${g.logic.score}`]);
+    if (won && g.records) {
+      const b = g.records.best;
+      rows.push([g.records.newBest ? '🏆 Rekor baru!' : 'Rekor terbaik', `${Math.floor(b / 60)}:${String(Math.floor(b % 60)).padStart(2, '0')}`]);
+      for (const e of g.records.earned) rows.push(['Lencana baru', e]);
+    }
     stats.innerHTML = rows.map(([k, v]) => `<div class="stat"><span>${k}</span><b>${escapeHtml(v)}</b></div>`).join('');
     stats.hidden = false;
     startBtn.textContent = 'Main lagi';

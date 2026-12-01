@@ -229,10 +229,47 @@ export class Editor {
   }
 
   // ---- selection + gizmo ----------------------------------------------------------------
-  select(id) {
-    this.selected = id;
+  /** Selects an object (its whole group). additive = add/remove it to the current multi-selection. */
+  select(id, additive = false) {
+    this.multi = this.multi || new Set();
+    if (!id) { this.multi.clear(); this.selected = null; }
+    else {
+      const o = this.doc.get(id);
+      const members = o && o.group ? this.doc.objects.filter((x) => x.group === o.group).map((x) => x.id) : [id];
+      if (additive) {
+        const all = members.every((m) => this.multi.has(m));
+        for (const m of members) { if (all) this.multi.delete(m); else this.multi.add(m); }
+      } else this.multi = new Set(members);
+      this.selected = this.multi.size ? (this.multi.has(id) ? id : [...this.multi][0]) : null;
+    }
     this.updateSelection();
-    this.cb.onSelect(id);
+    this.cb.onSelect(this.selected);
+  }
+
+  selectMany(ids) {
+    this.multi = new Set(ids.filter((id) => this.doc.get(id)));
+    this.selected = this.multi.size ? [...this.multi][0] : null;
+    this.updateSelection();
+    this.cb.onSelect(this.selected);
+  }
+
+  selectedIds() {
+    this.multi = this.multi || new Set();
+    const ids = [...this.multi].filter((id) => this.doc.get(id));
+    return ids.length ? ids : this.selected && this.doc.get(this.selected) ? [this.selected] : [];
+  }
+
+  /** Union bounds of several objects. */
+  boundsOf(ids) {
+    const box = new THREE.Box3();
+    for (const id of ids) {
+      const o = this.doc.get(id);
+      if (!o) continue;
+      const { center, size } = this.bounds(o);
+      box.expandByPoint(center.clone().addScaledVector(size, 0.5));
+      box.expandByPoint(center.clone().addScaledVector(size, -0.5));
+    }
+    return { center: box.getCenter(new THREE.Vector3()), size: box.getSize(new THREE.Vector3()) };
   }
 
   bounds(o) {
@@ -252,11 +289,14 @@ export class Editor {
     this.selBox.visible = !!o;
     this.gizmo.visible = !!o && !this.placing;
     if (!o) return;
-    const { center, size } = this.bounds(o);
+    const ids = this.selectedIds();
+    const many = ids.length > 1;
+    const { center, size } = many ? this.boundsOf(ids) : this.bounds(o);
+    this.selBox.material.color.set(many ? 0xf5c542 : 0x22d3ee);
     this.selBox.position.copy(center);
     this.selBox.scale.set(size.x + 0.04, size.y + 0.04, size.z + 0.04);
     this.gizmo.position.copy(center);
-    const resizable = BOX_TYPES.has(o.type) && o.type !== 'spawn';
+    const resizable = !many && BOX_TYPES.has(o.type) && o.type !== 'spawn';
     for (const h of this.handles) h.visible = this.mode === 'size' && resizable;
     for (const a of this.arrows) a.visible = this.mode === 'move' || !resizable;
     // put size handles on the faces
@@ -353,8 +393,17 @@ export class Editor {
   startPlacing(entry) {
     this.cancelPlacing();
     this.placing = entry;
+    if (entry.prefab) {
+      // ghost = all parts; its origin is the bottom centre, offset so placementFor's centre maps onto it
+      this.ghost = new THREE.Group();
+      const inner = new THREE.Group();
+      for (const part of entry.prefab.parts) inner.add(this.build({ ...part, id: '__ghost' }));
+      inner.position.y = -entry.prefab.size[1] / 2;
+      this.ghost.add(inner);
+    } else {
     const o = { id: '__ghost', type: entry.type, pos: [0, -100, 0], ...JSON.parse(JSON.stringify(entry.props)) };
     this.ghost = this.build(o);
+    }
     this.ghost.traverse((c) => {
       c.userData.noPick = true;
       if (c.isMesh) { c.material = c.material.clone(); c.material.transparent = true; c.material.opacity = 0.55; c.material.depthWrite = false; c.castShadow = false; }
@@ -395,13 +444,19 @@ export class Editor {
     const hit = this.pick(e);
     if (hit && hit.gizmo) { this.beginGizmo(hit, e); return; }
     if (hit && hit.id) {
+      this.multi = this.multi || new Set();
+      const additive = e.shiftKey || this.multiAdd;
+      if (additive) { this.drag = { kind: 'orbit-or-click', additive: true }; return; } // toggles on release
       // touch: the first tap only selects (a one-finger drag on an unselected object turns the camera instead)
-      if (e.pointerType === 'touch' && hit.id !== this.selected) { this.drag = { kind: 'orbit-or-click' }; return; } // a tap selects on release
-      if (hit.id !== this.selected) this.select(hit.id);
+      if (e.pointerType === 'touch' && !this.multi.has(hit.id)) { this.drag = { kind: 'orbit-or-click' }; return; } // a tap selects on release
+      if (!this.multi.has(hit.id)) this.select(hit.id);
       const o = this.doc.get(hit.id);
-      // dragging the body moves it on the horizontal plane (the main floor is too big to drag by accident)
-      const big = sizeOf(o)[0] * sizeOf(o)[2] > 600;
-      this.drag = big ? { kind: 'orbit-or-click' } : { kind: 'body', id: hit.id, start: [...o.pos], plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -hit.point.y), from: hit.point.clone(), moved: false };
+      // dragging the body moves it (and everything selected with it) on the horizontal plane;
+      // the main floor is too big to drag by accident
+      const big = this.selectedIds().length === 1 && sizeOf(o)[0] * sizeOf(o)[2] > 600;
+      const ids = this.selectedIds();
+      this.drag = big ? { kind: 'orbit-or-click' } : { kind: 'body', id: hit.id, start: [...o.pos], plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -hit.point.y), from: hit.point.clone(), moved: false,
+        starts: new Map(ids.map((id) => [id, [...this.doc.get(id).pos]])) };
       return;
     }
     this.drag = { kind: 'orbit-or-click' };
@@ -419,7 +474,9 @@ export class Editor {
     this.ray.setFromCamera(this.ndc(e), this.camera);
     const from = new THREE.Vector3();
     this.ray.ray.intersectPlane(plane, from);
-    this.drag = { kind: g.kind, axis: g.axis, sign: g.sign, plane, from, start: [...o.pos], startSize: [...sizeOf(o)], id: o.id, moved: false };
+    const ids = this.selectedIds();
+    this.drag = { kind: g.kind, axis: g.axis, sign: g.sign, plane, from, start: [...o.pos], startSize: [...sizeOf(o)], id: o.id, moved: false,
+      starts: new Map(ids.map((id) => [id, [...this.doc.get(id).pos]])) };
   }
 
   onMove(e) {
@@ -460,8 +517,11 @@ export class Editor {
       const pt = new THREE.Vector3();
       if (!this.ray.ray.intersectPlane(d.plane, pt)) return;
       const nx = this.snapV(d.start[0] + pt.x - d.from.x), nz = this.snapV(d.start[2] + pt.z - d.from.z);
+      const ddx = nx - d.start[0], ddz = nz - d.start[2];
       if (!d.moved) { this.doc.snapshot(); d.moved = true; }
-      this.doc.update(d.id, { pos: [nx, d.start[1], nz] }, false);
+      const patches = {};
+      for (const [id, st] of d.starts) patches[id] = { pos: [+(st[0] + ddx).toFixed(3), st[1], +(st[2] + ddz).toFixed(3)] };
+      this.doc.updateMany(patches, false);
       return;
     }
     if (d.kind === 'move' || d.kind === 'size') {
@@ -471,9 +531,10 @@ export class Editor {
       const delta = pt.sub(d.from).dot(AXES[d.axis]);
       if (!d.moved) { this.doc.snapshot(); d.moved = true; }
       if (d.kind === 'move') {
-        const pos = [...d.start];
-        pos[d.axis] = this.snapV(d.start[d.axis] + delta);
-        this.doc.update(d.id, { pos }, false);
+        const moved = this.snapV(d.start[d.axis] + delta) - d.start[d.axis];
+        const patches = {};
+        for (const [id, st] of d.starts) { const pos = [...st]; pos[d.axis] = +(st[d.axis] + moved).toFixed(3); patches[id] = { pos }; }
+        this.doc.updateMany(patches, false);
       } else {
         const size = [...d.startSize];
         const grow = this.snapV(delta * d.sign);
@@ -495,13 +556,23 @@ export class Editor {
     if (!d || !p) return;
     if (d.kind === 'orbit-or-click') {
       const hit = this.pick(e);
-      this.select(hit && hit.id ? hit.id : null);
+      if (d.additive && hit && hit.id) this.select(hit.id, true);
+      else this.select(hit && hit.id ? hit.id : null);
     }
     if (d.kind === 'place' && this.placing) {
       const hit = this.pick(e);
       if (hit && !hit.gizmo) {
         const entry = this.placing;
         const pos = this.placementFor(entry, hit);
+        if (entry.prefab) {
+          // custom object: bottom centre on the surface
+          const base = [pos[0], +(pos[1] - entry.prefab.size[1] / 2).toFixed(3), pos[2]];
+          const ids = this.doc.placePrefab(entry.prefab, base);
+          this.cb.onPlaced(null, null, entry);
+          if (!e.shiftKey) { this.cancelPlacing(); this.selectMany(ids); }
+          if (d.moved) this.doc.changed('change');
+          return;
+        }
         const { object, rule } = this.doc.add(entry, pos);
         this.cb.onPlaced(object, rule);
         if (!e.shiftKey) { this.cancelPlacing(); this.select(object.id); }

@@ -141,6 +141,99 @@ export class Doc {
     this.emit('change');
   }
 
+  // ---- several objects at once (multi-select, groups, custom objects) -------------------------
+  updateMany(patches, record = true) {
+    if (record) this.snapshot();
+    for (const [id, patch] of Object.entries(patches)) {
+      const o = this.get(id);
+      if (!o) continue;
+      Object.assign(o, patch);
+      for (const k of Object.keys(patch)) if (patch[k] === undefined) delete o[k];
+    }
+    this.emit('change');
+  }
+
+  removeMany(ids) {
+    const set = new Set(ids);
+    this.snapshot();
+    this.p.objects = this.p.objects.filter((o) => !set.has(o.id));
+    this.p.rules = this.p.rules
+      .filter((r) => !set.has(r.when.target))
+      .map((r) => ({ ...r, do: r.do.filter((a) => !set.has(a.target)) }))
+      .filter((r) => r.do.length);
+    this.emit('change');
+  }
+
+  newGroupId() {
+    const used = new Set(this.p.objects.map((o) => o.group).filter(Boolean));
+    let g;
+    do { g = `grup${this.p.nextId++}`; } while (used.has(g));
+    return g;
+  }
+
+  /** Copies the objects (keeping them together as a new group when there are several). Returns the new ids. */
+  duplicateMany(ids) {
+    const src = ids.map((id) => this.get(id)).filter(Boolean);
+    if (!src.length) return [];
+    this.snapshot();
+    const group = src.length > 1 ? this.newGroupId() : undefined;
+    const minX = Math.min(...src.map((o) => o.pos[0] - sizeOf(o)[0] / 2));
+    const maxX = Math.max(...src.map((o) => o.pos[0] + sizeOf(o)[0] / 2));
+    const shift = Math.max(1, Math.ceil(maxX - minX + 1));
+    const out = [];
+    for (const o of src) {
+      const c = clone(o);
+      c.id = this.newId(o.type);
+      c.pos = [o.pos[0] + shift, o.pos[1], o.pos[2]];
+      if (group) c.group = group; else delete c.group;
+      this.p.objects.push(c);
+      out.push(c.id);
+    }
+    this.emit('change');
+    return out;
+  }
+
+  groupIds(ids) {
+    const g = this.newGroupId();
+    this.updateMany(Object.fromEntries(ids.map((id) => [id, { group: g }])));
+    return g;
+  }
+
+  ungroup(ids) { this.updateMany(Object.fromEntries(ids.map((id) => [id, { group: undefined }]))); }
+
+  /** A reusable custom object ("benda buatan") from these objects, stored relative to their bottom centre. */
+  static makePrefab(objects, name) {
+    const minX = Math.min(...objects.map((o) => o.pos[0] - sizeOf(o)[0] / 2)), maxX = Math.max(...objects.map((o) => o.pos[0] + sizeOf(o)[0] / 2));
+    const minZ = Math.min(...objects.map((o) => o.pos[2] - sizeOf(o)[2] / 2)), maxZ = Math.max(...objects.map((o) => o.pos[2] + sizeOf(o)[2] / 2));
+    const minY = Math.min(...objects.map((o) => (isPointType(o.type) ? o.pos[1] : o.pos[1] - sizeOf(o)[1] / 2)));
+    const maxY = Math.max(...objects.map((o) => o.pos[1] + sizeOf(o)[1] / 2));
+    const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+    const parts = objects.filter((o) => o.type !== 'spawn').map((o) => {
+      const c = clone(o);
+      delete c.id; delete c.group;
+      c.pos = [+(o.pos[0] - cx).toFixed(3), +(o.pos[1] - minY).toFixed(3), +(o.pos[2] - cz).toFixed(3)];
+      return c;
+    });
+    return { id: `bb${Date.now().toString(36)}`, name: (name || 'Benda buatanku').slice(0, 30), size: [maxX - minX, maxY - minY, maxZ - minZ].map((v) => +Math.max(0.2, v).toFixed(2)), parts };
+  }
+
+  /** Places a custom object with its bottom centre at pos; returns the new ids (one group). */
+  placePrefab(prefab, pos) {
+    this.snapshot();
+    const group = prefab.parts.length > 1 ? this.newGroupId() : undefined;
+    const ids = [];
+    for (const part of prefab.parts) {
+      const o = clone(part);
+      o.id = this.newId(o.type);
+      o.pos = [+(pos[0] + part.pos[0]).toFixed(3), +(pos[1] + part.pos[1]).toFixed(3), +(pos[2] + part.pos[2]).toFixed(3)];
+      if (group) o.group = group;
+      this.p.objects.push(o);
+      ids.push(o.id);
+    }
+    this.emit('change');
+    return ids;
+  }
+
   setVariables(list) {
     this.snapshot();
     this.p.variables = list;
