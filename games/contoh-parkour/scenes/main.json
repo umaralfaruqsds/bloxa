@@ -1,0 +1,346 @@
+{
+ "format": "bloxa-scene",
+ "format_version": "1",
+ "name": "Contoh Parkour",
+ "genre": "parkour",
+ "description": "Contoh game buatan BLOXA Studio: lompati balok, naik platform bergerak, kumpulkan koin, dan capai garis finish.",
+ "environment": {
+  "sky": {
+   "zenith": "#3a6fd1",
+   "horizon": "#bfe0ff",
+   "ground": "#3b4a2f"
+  },
+  "sun": {
+   "direction": [
+    0.4,
+    0.8,
+    0.3
+   ],
+   "color": "#fff6e0",
+   "intensity": 2.6
+  },
+  "ambient": {
+   "sky": "#cfe4ff",
+   "ground": "#5b6b4a",
+   "intensity": 1
+  },
+  "fog": {
+   "color": "#bfe0ff",
+   "density": 0.006
+  },
+  "bounds": [
+   -30,
+   -40,
+   30,
+   30
+  ]
+ },
+ "blocks": [],
+ "objects": [
+  {
+   "id": "block1",
+   "type": "block",
+   "pos": [
+    0,
+    -0.5,
+    6
+   ],
+   "size": [
+    14,
+    1,
+    14
+   ],
+   "material": "grass",
+   "color": "#ffffff"
+  },
+  {
+   "id": "spawn2",
+   "type": "spawn",
+   "pos": [
+    0,
+    0.5,
+    9
+   ],
+   "size": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": "sign3",
+   "type": "sign",
+   "pos": [
+    0,
+    2.2,
+    3.5
+   ],
+   "text": "Kumpulkan 5 koin untuk membuka pintu!",
+   "size": [
+    3.2,
+    1.4,
+    0.1
+   ]
+  },
+  {
+   "id": "coin4",
+   "type": "coin",
+   "pos": [
+    -4,
+    1,
+    6
+   ]
+  },
+  {
+   "id": "coin5",
+   "type": "coin",
+   "pos": [
+    4,
+    1,
+    6
+   ]
+  },
+  {
+   "id": "hazard6",
+   "type": "hazard",
+   "pos": [
+    0,
+    -0.3,
+    -8
+   ],
+   "size": [
+    14,
+    0.4,
+    14
+   ]
+  },
+  {
+   "id": "block7",
+   "type": "block",
+   "pos": [
+    0,
+    0.5,
+    -3
+   ],
+   "size": [
+    2,
+    1,
+    2
+   ],
+   "material": "wood"
+  },
+  {
+   "id": "coin8",
+   "type": "coin",
+   "pos": [
+    0,
+    2,
+    -3
+   ]
+  },
+  {
+   "id": "block9",
+   "type": "block",
+   "pos": [
+    3,
+    1,
+    -6
+   ],
+   "size": [
+    2,
+    1,
+    2
+   ],
+   "material": "wood"
+  },
+  {
+   "id": "mover10",
+   "type": "mover",
+   "pos": [
+    0,
+    1.5,
+    -9
+   ],
+   "size": [
+    2.5,
+    0.4,
+    2.5
+   ],
+   "move": [
+    -5,
+    0,
+    0
+   ],
+   "speed": 1.8
+  },
+  {
+   "id": "coin11",
+   "type": "coin",
+   "pos": [
+    -3,
+    3,
+    -9
+   ]
+  },
+  {
+   "id": "trampoline12",
+   "type": "trampoline",
+   "pos": [
+    -5,
+    0.6,
+    -12
+   ],
+   "size": [
+    2,
+    0.3,
+    2
+   ]
+  },
+  {
+   "id": "block13",
+   "type": "block",
+   "pos": [
+    0,
+    4,
+    -15
+   ],
+   "size": [
+    6,
+    1,
+    3
+   ],
+   "material": "metal"
+  },
+  {
+   "id": "coin14",
+   "type": "coin",
+   "pos": [
+    0,
+    5.5,
+    -15
+   ]
+  },
+  {
+   "id": "checkpoint15",
+   "type": "checkpoint",
+   "pos": [
+    2,
+    4.56,
+    -15
+   ]
+  },
+  {
+   "id": "door16",
+   "type": "door",
+   "pos": [
+    0,
+    6.5,
+    -16.4
+   ],
+   "size": [
+    6,
+    4,
+    0.3
+   ]
+  },
+  {
+   "id": "block17",
+   "type": "block",
+   "pos": [
+    0,
+    4,
+    -20
+   ],
+   "size": [
+    6,
+    1,
+    6
+   ],
+   "material": "concrete"
+  },
+  {
+   "id": "finish18",
+   "type": "finish",
+   "pos": [
+    0,
+    4.56,
+    -21
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "id": "r1",
+   "when": {
+    "event": "start"
+   },
+   "do": [
+    {
+     "action": "message",
+     "text": "Kumpulkan semua koin, hindari lava!",
+     "seconds": 3
+    }
+   ]
+  },
+  {
+   "id": "r2",
+   "when": {
+    "event": "touch",
+    "target": "hazard6"
+   },
+   "do": [
+    {
+     "action": "kill"
+    }
+   ]
+  },
+  {
+   "id": "r3",
+   "when": {
+    "event": "coins_at_least",
+    "count": 5
+   },
+   "do": [
+    {
+     "action": "open",
+     "target": "door16"
+    },
+    {
+     "action": "message",
+     "text": "Pintu terbuka!"
+    },
+    {
+     "action": "sound",
+     "sound": "alarm"
+    }
+   ]
+  },
+  {
+   "id": "r4",
+   "when": {
+    "event": "touch",
+    "target": "finish18"
+   },
+   "do": [
+    {
+     "action": "win",
+     "text": "Kamu menyelesaikan parkour!"
+    }
+   ]
+  }
+ ],
+ "player": {
+  "spawn": [
+   0,
+   0,
+   9
+  ],
+  "health": 100,
+  "on_death": "respawn",
+  "loadout": []
+ },
+ "objective": {
+  "type": "rules",
+  "title": "Capai garis finish"
+ }
+}

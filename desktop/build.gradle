@@ -47,6 +47,8 @@ processResources {
         into 'com/bloxa/play'
         exclude 'games/**'
     }
+    // BLOXA Studio (no-code game editor), served next to the player.
+    from("${rootDir}/../web/studio") { into 'com/bloxa/studio' }
 }
 processTestResources {
     from("${rootDir}/../shared/contracts") { into 'contracts' }

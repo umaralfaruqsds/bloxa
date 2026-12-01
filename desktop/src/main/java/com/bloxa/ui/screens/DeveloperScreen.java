@@ -9,6 +9,7 @@ import com.bloxa.ui.Fx;
 import com.bloxa.ui.Icons;
 import com.bloxa.ui.Modal;
 import com.bloxa.ui.Navigator;
+import com.bloxa.ui.StudioAction;
 import com.bloxa.ui.StatePane;
 import javafx.scene.Node;
 import javafx.scene.chart.BarChart;
@@ -125,24 +126,33 @@ public final class DeveloperScreen extends Screen {
             tiles.getChildren().forEach(n -> HBox.setHgrow(n, Priority.ALWAYS));
 
             String studio = devState.profile().map(Games.DeveloperProfile::studioName).orElse("Your studio");
-            Button create = Fx.button("New game", Icons.PLUS, "primary");
+            Button create = Fx.button("New game", Icons.PLUS, "ghost");
             create.setDisable(max > 0 && games.size() >= max);
             create.setOnAction(e -> newGameModal());
+            Button studioBtn = Fx.button("Buka BLOXA Studio", Icons.SPARKLE, "primary");
+            studioBtn.setDisable(!StudioAction.available() || (max > 0 && games.size() >= max));
+            studioBtn.setOnAction(e -> StudioAction.openNew(app, studioBtn));
+            Node studioCard = Fx.card(10, Fx.hbox(12, Fx.iconCircle(Icons.SPARKLE, 40, "accent"),
+                    new VBox(2, Fx.label("BLOXA Studio", "h3"), Fx.wrap("Bikin game tanpa coding: taruh benda, beri aturan \"Ketika… maka…\", coba main, lalu unggah.", "small", "muted"))),
+                    studioBtn);
             VBox list = new VBox(10);
             for (Games.Game g : games) {
                 Button open = Fx.button("Manage", Icons.CHEVRON_RIGHT, "ghost");
                 open.setOnAction(e -> editor(g));
+                Button edit = Fx.button("Edit di Studio", Icons.EDIT, "ghost");
+                edit.setDisable(!StudioAction.available());
+                edit.setOnAction(e -> StudioAction.openGame(app, g, edit));
                 VBox meta = new VBox(4, Fx.label(g.title(), "h3"), Fx.label(Fx.compact(g.playCount()) + " plays · " + g.favoriteCount() + " favorites"
                         + (g.updatedAt() != null ? " · updated " + g.updatedAt().format(DateTimeFormatter.ofPattern("d MMM")) : ""), "small", "muted"));
                 HBox.setHgrow(meta, Priority.ALWAYS);
-                HBox row = Fx.hbox(16, Covers.of(g, 112, 63, 10, false), meta, statusPill(g.status()), open);
+                HBox row = Fx.hbox(16, Covers.of(g, 112, 63, 10, false), meta, statusPill(g.status()), edit, open);
                 row.getStyleClass().add("list-row");
                 list.getChildren().add(row);
             }
             Node gamesArea = games.isEmpty() ? Fx.card(8, Fx.label("No games yet", "h3"), Fx.label("Create your first game to start publishing.", "muted")) : list;
             state.showContent(new VBox(22,
                     Fx.hbox(12, Fx.iconCircle(Icons.CODE, 44, "accent"), new VBox(2, Fx.label(studio, "h2"), Fx.tag("Approved developer", "success"))),
-                    tiles, Fx.hbox(10, Fx.label("Your games", "h2"), Fx.spacer(), create), gamesArea));
+                    tiles, studioCard, Fx.hbox(10, Fx.label("Your games", "h2"), Fx.spacer(), create), gamesArea));
         }, state::showError);
     }
 
@@ -262,7 +272,10 @@ public final class DeveloperScreen extends Screen {
 
         Button back = Fx.button("All games", Icons.ARROW_LEFT, "ghost");
         back.setOnAction(e -> dashboard());
-        state.showContent(new VBox(20, Fx.hbox(12, back, Fx.label(g.title(), "h2"), statusPill(g.status())), details, publishing, analytics));
+        Button studio = Fx.button("Edit di BLOXA Studio", Icons.SPARKLE, "primary");
+        studio.setDisable(!StudioAction.available());
+        studio.setOnAction(e -> StudioAction.openGame(app, g, studio));
+        state.showContent(new VBox(20, Fx.hbox(12, back, Fx.label(g.title(), "h2"), statusPill(g.status()), Fx.spacer(), studio), details, publishing, analytics));
         loadVersions(g, versions);
     }
 

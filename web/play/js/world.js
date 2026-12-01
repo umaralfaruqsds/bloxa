@@ -11,7 +11,7 @@ const FACES = [
   { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0] },
 ];
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-const METALLIC = new Set(['container', 'metal', 'roof', 'hazard', 'glass']);
+const METALLIC = new Set(['container', 'metal', 'roof', 'hazard', 'glass', 'ice']);
 
 class GeoAccumulator {
   constructor() { this.pos = []; this.nor = []; this.uv = []; this.col = []; this.idx = []; }
@@ -55,6 +55,8 @@ class GeoAccumulator {
   }
 }
 
+export { GeoAccumulator };
+
 export class World {
   constructor(scene3d, sceneData, quality) {
     this.data = sceneData;
@@ -64,6 +66,7 @@ export class World {
     scene3d.add(this.group);
     const env = sceneData.environment || {};
     this.bounds = env.bounds || [-50, -50, 50, 50];
+    this.shadows = !!quality.shadows;
     this.material = createMaterialFactory({ textureSize: quality.textureSize, anisotropy: quality.anisotropy });
     this.buildBlocks(quality);
     this.buildEnvironment(env, quality);
@@ -166,10 +169,28 @@ export class World {
   }
 
   // ---- collision ------------------------------------------------------------------
+  /** A single textured box mesh centred on its origin (for objects that move, hide or are edited). */
+  makeBox(size, material, color, shadow = true) {
+    const acc = new GeoAccumulator();
+    const mat = this.material(material);
+    acc.addBox({ pos: [0, 0, 0], size, color, material }, mat.userData.texScale);
+    const m = new THREE.Mesh(acc.geometry(), mat);
+    m.castShadow = shadow && this.shadows;
+    m.receiveShadow = this.shadows;
+    return m;
+  }
+
+  /** Movable/toggleable collider for objects (doors, movers...). Mutate min/max in place; set off=true to disable. */
+  addCollider(min, max, material, obj) {
+    const c = { min: [...min], max: [...max], material, obj, dynamic: true, off: false };
+    this.colliders.push(c);
+    return c;
+  }
+
   overlaps(min, max, ignoreBelow = -Infinity) {
     const hits = [];
     for (const c of this.colliders) {
-      if (c.max[1] <= ignoreBelow) continue;
+      if (c.off || c.max[1] <= ignoreBelow) continue;
       if (min[0] < c.max[0] && max[0] > c.min[0] && min[1] < c.max[1] && max[1] > c.min[1] && min[2] < c.max[2] && max[2] > c.min[2]) hits.push(c);
     }
     return hits;
@@ -181,6 +202,7 @@ export class World {
     const inv = [1 / d.x, 1 / d.y, 1 / d.z];
     const oo = [o.x, o.y, o.z];
     for (const c of this.colliders) {
+      if (c.off) continue;
       let tmin = 0, tmax = best, axis = -1, sign = 0;
       let ok = true;
       for (let a = 0; a < 3; a++) {
@@ -225,7 +247,7 @@ export class World {
     const grid = new Uint8Array(w * h);
     const r = 0.4;
     for (const c of this.colliders) {
-      if (c.min[1] > 1.7 || c.max[1] < 0.35) continue;
+      if (c.dynamic || c.min[1] > 1.7 || c.max[1] < 0.35) continue;
       const cx0 = Math.max(0, Math.floor((c.min[0] - r - x0) / cell));
       const cx1 = Math.min(w - 1, Math.floor((c.max[0] + r - x0) / cell));
       const cz0 = Math.max(0, Math.floor((c.min[2] - r - z0) / cell));

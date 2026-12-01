@@ -42,7 +42,8 @@ export class Player {
     this.cooldown = 0;
     this.boltT = 0;
     this.triggerHeld = false;
-    this.equip(0, true);
+    if (this.inventory.length) this.equip(0, true);
+    else { this.game.viewmodel.setModel(null); this.game.hud.weapon(null); }
   }
 
   give(id) {
@@ -52,6 +53,7 @@ export class Player {
     if (have) { have.reserve = Math.min(def.reserve * 2, have.reserve + def.magazine * 2); return have; }
     const w = { id, def, mag: def.magazine, reserve: def.reserve };
     this.inventory.push(w);
+    if (this.inventory.length === 1 && this.game.player === this) this.equip(0, true); // first weapon in a weapon-less game
     return w;
   }
 
@@ -133,7 +135,7 @@ export class Player {
       for (const c of world.overlaps(mn, mx)) if (c.max[1] <= this.pos.y + 0.001) top = Math.max(top, c.max[1]);
       if (top > -Infinity) { this.pos.y = top; this.onGround = true; this.vel.y = 0; }
     }
-    if (this.pos.y < -20) { this.pos.set(...this.data.player.spawn); this.vel.set(0, 0, 0); }
+    if (this.pos.y < -25) { this.vel.set(0, 0, 0); this.game.killPlayer(); return; }
 
     // keep out of living enemies
     for (const e of this.game.enemies.list) {
@@ -217,6 +219,7 @@ export class Player {
   updateWeapons(dt, input) {
     const g = this.game;
     const w = this.weapon;
+    if (!w) { this.ads = 0; return; }
     const def = w.def;
     this.cooldown -= dt;
     this.bloom = Math.max(0, this.bloom - dt * 6);
@@ -341,6 +344,27 @@ export class Player {
     g.enemies.noise(this.pos, def.sound === 'pistol' ? 40 : 60, true);
     g.hud.weapon(w);
     g.shake = Math.min(1, (g.shake || 0) + (def.scope ? 0.6 : 0.18));
+  }
+
+  /** Instant death (lava, falling, rules). */
+  die() {
+    if (this.dead) return;
+    this.health = 0;
+    this.dead = true;
+    this.lastHurt = this.game.time;
+    this.game.hud.damage(null, this);
+    this.game.audio.hurt();
+    this.game.onPlayerDeath();
+  }
+
+  respawn(spawn) {
+    this.pos.set(spawn[0], spawn[1] + 0.01, spawn[2]);
+    this.vel.set(0, 0, 0);
+    this.health = this.maxHealth;
+    this.dead = false;
+    this.lastHurt = -99;
+    this.recoilPitch = this.recoilYaw = 0;
+    this.reloadT = -1;
   }
 
   hurt(amount, fromPos) {

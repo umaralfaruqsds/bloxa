@@ -10,9 +10,11 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, copyFile
 import { join, relative, basename, resolve, dirname } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+// the same allow-list the player and BLOXA Studio use
+const { validateLogic } = await import(pathToFileURL(join(root, 'web', 'play', 'js', 'schema.js')).href);
 const src = process.argv[2] && resolve(process.argv[2]);
 if (!src) { console.error('usage: node scripts/pack-game.mjs <game-folder>'); process.exit(2); }
 
@@ -59,7 +61,8 @@ const vec = (v, n) => Array.isArray(v) && v.length === n && v.every((x) => typeo
 if (scene) {
   if (scene.format !== 'bloxa-scene' || scene.format_version !== '1') fail('scene: format must be bloxa-scene v1');
   if ('scripts' in scene || 'script' in scene) fail('scene: scripts are not allowed');
-  if (!Array.isArray(scene.blocks) || !scene.blocks.length || scene.blocks.length > 5000) fail('scene: blocks must have 1–5000 items');
+  if (!Array.isArray(scene.blocks) || scene.blocks.length > 5000) fail('scene: blocks must have at most 5000 items');
+  else if (!scene.blocks.length && !(scene.objects || []).length) fail('scene: the game is empty');
   (scene.blocks || []).forEach((b, i) => {
     if (!vec(b.pos, 3) || !vec(b.size, 3) || typeof b.material !== 'string') fail(`scene: block #${i} malformed`);
     else if (b.size.some((s) => s <= 0 || s > 400)) fail(`scene: block #${i} size out of range`);
@@ -78,6 +81,7 @@ if (scene) {
     if (!['health', 'ammo', 'weapon'].includes(p.kind) || !vec(p.pos, 3)) fail(`scene: pickup #${i} malformed`);
     if (p.kind === 'weapon' && !weapons[p.weapon]) fail(`scene: pickup #${i} unknown weapon`);
   });
+  try { validateLogic(scene, (m) => { throw new Error(m); }); } catch (e) { fail(`scene: ${e.message}`); }
 }
 
 if (errors.length) {

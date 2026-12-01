@@ -236,6 +236,23 @@ export class GameAudio {
     this.noiseBurst(o, t + 0.08, 0.06, 'bandpass', 2300, 3, 0.3);
   }
 
+  /** Short UI/game sounds used by rules: coin, win, lose, alarm, jump, click. */
+  sfx(kind) {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    const o = this.out(null, 0.08);
+    const seq = (notes, step, type = 'triangle', gain = 0.12, dur = 0.16) =>
+      notes.forEach((f, i) => this.tone(o, t + i * step, dur, f, f * 0.995, gain, type));
+    switch (kind) {
+      case 'coin': seq([988, 1319], 0.07, 'square', 0.07, 0.12); break;
+      case 'win': seq([523, 659, 784, 1047], 0.12, 'triangle', 0.14, 0.3); break;
+      case 'lose': seq([392, 330, 262], 0.18, 'sawtooth', 0.07, 0.35); break;
+      case 'alarm': for (let i = 0; i < 4; i++) this.tone(o, t + i * 0.25, 0.2, 880, 660, 0.08, 'square'); break;
+      case 'jump': this.tone(o, t, 0.2, 300, 900, 0.1, 'sine'); break;
+      default: this.click(0.25, 2600);
+    }
+  }
+
   startAmbience() {
     const ctx = this.ctx;
     const src = ctx.createBufferSource();

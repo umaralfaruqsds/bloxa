@@ -162,6 +162,27 @@ const PRESETS = {
   dirt: { scale: 6, rough: 1, metal: 0, normal: 2, gen(n) {
     return (u, v) => { const f = fbm(n, u, v, 6, 5); const c = 120 + f * 60; return [c, c * 0.9, c * 0.75, f]; };
   } },
+  grass: { scale: 3, rough: 0.95, metal: 0, normal: 3, gen(n, r) {
+    return (u, v) => {
+      const f = fbm(n, u, v, 8, 5);
+      const blade = r() < 0.08 ? 25 : 0;
+      return [55 + f * 40, 110 + f * 60 + blade, 40 + f * 25, f + blade * 0.01];
+    };
+  } },
+  ice: { scale: 3, rough: 0.12, metal: 0.1, normal: 1.5, gen(n) {
+    return (u, v) => {
+      const f = fbm(n, u, v, 4, 5);
+      const crack = Math.abs(fbm(n, u + 7, v + 3, 3, 4) - 0.5) < 0.012 ? 40 : 0;
+      return [190 + f * 30 + crack, 220 + f * 25 + crack, 240, f * 0.3];
+    };
+  } },
+  lava: { scale: 3, rough: 0.6, metal: 0, normal: 4, gen(n) {
+    return (u, v) => {
+      const f = fbm(n, u, v, 4, 5);
+      const hot = Math.pow(Math.max(0, 1 - Math.abs(f - 0.5) * 4), 2);
+      return [120 + hot * 135, 25 + hot * 150, 10 + hot * 30, -hot];
+    };
+  } },
   paint: { scale: 1, rough: 0.7, metal: 0, normal: 0, gen(n) {
     return (u, v) => { const f = fbm(n, u, v, 8, 4); const c = 225 - (f > 0.55 ? 90 : 0) * (f - 0.55) * 4; return [c, c, c, 0]; };
   } },
@@ -197,6 +218,7 @@ export function createMaterialFactory({ textureSize = 256, anisotropy = 4 } = {}
         opts.normalMap = nm;
         opts.normalScale = new THREE.Vector2(1, 1);
       }
+      if (name === 'lava') { opts.emissive = new THREE.Color(0xffffff); opts.emissiveMap = map; opts.emissiveIntensity = 0.9; }
       mat = new THREE.MeshStandardMaterial(opts);
       mat.userData.texScale = p.scale;
     }

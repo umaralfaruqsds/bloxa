@@ -92,6 +92,10 @@
     .compass .strip span { display: inline-block; width: 30px; text-align: center; }
     .compass::after { content: ""; position: absolute; left: 50%; top: 14px; width: 2px; height: 6px; background: #fff; }
     .fps { position: absolute; left: 8px; top: 6px; font-size: 11px; color: #9aa; }
+    .stats-bar { position: absolute; left: 24px; top: 24px; display: flex; gap: 10px; }
+    .stats-bar span { background: rgba(10,11,15,.6); padding: 7px 12px; border-radius: 10px; font-size: 20px; font-weight: 700; }
+    .banner { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); background: rgba(123,97,255,.85); padding: 12px 22px;
+      border-radius: 12px; font-size: 24px; font-weight: 700; max-width: 80vw; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.4); }
 
     /* ---------- touch ---------- */
     #touch { position: fixed; inset: 0; pointer-events: auto; }
@@ -127,6 +131,8 @@
     <div class="msg" data-msg hidden></div>
     <div class="hp"><span class="num" data-hp>100</span><span class="lbl">NYAWA</span><div class="bar"><i data-hpbar></i></div></div>
     <div class="ammo"><div class="wname" data-wname></div><div class="count" data-count></div><div class="mode" data-mode></div></div>
+    <div class="stats-bar" data-stats hidden></div>
+    <div class="banner" data-banner hidden></div>
     <div class="fps" data-fps></div>
   </div>
 

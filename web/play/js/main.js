@@ -9,6 +9,7 @@ import { Hud } from './hud.js';
 import { ViewModel } from './viewmodel.js';
 import { Player } from './player.js';
 import { Enemies } from './enemies.js';
+import { Logic, expandScene } from './logic.js';
 
 const $ = (s) => document.querySelector(s);
 const DEFAULT_PKG = 'games/operasi-pelabuhan.bloxa';
@@ -27,7 +28,7 @@ const saveSettings = () => localStorage.setItem('bloxa.player.settings', JSON.st
 class Game {
   constructor(pkg) {
     this.pkg = pkg;
-    this.data = pkg.scene;
+    this.data = expandScene(pkg.scene);
     this.canvas = $('#view');
     this.audio = new GameAudio();
     this.hud = new Hud();
@@ -68,7 +69,10 @@ class Game {
     this.enemies = new Enemies(this, this.data, settings.difficulty);
     this.totalEnemies = this.enemies.list.length;
     this.buildPickups();
-    this.hud.objective(this.data.objective?.title || 'Misi', this.enemies.alive, this.totalEnemies);
+    this.logic = new Logic(this, this.data);
+    this.logicStarted = false;
+    this.hud.objective(this.data.objective?.title || this.data.name || 'Main', this.enemies.alive, this.totalEnemies);
+    this.hud.banner(null);
     this.elapsed = 0;
     this.viewmodel.sun.color.copy(this.world.sunLight.color);
     this.applyCamera(0);
@@ -131,6 +135,7 @@ class Game {
     this.hud.show(true);
     $('#menu').hidden = true;
     this.input.lock();
+    if (!this.logicStarted) { this.logicStarted = true; this.logic.start(); }
   }
 
   pause() {
@@ -155,20 +160,36 @@ class Game {
 
   onEnemyKilled() {
     const left = this.enemies.alive;
-    this.hud.objective(this.data.objective?.title || 'Misi', left, this.totalEnemies);
-    if (left === 0) setTimeout(() => this.finish(true), 1200);
+    this.hud.objective(this.data.objective?.title || this.data.name || 'Main', left, this.totalEnemies);
+    if (left === 0) {
+      this.logic.fire('enemies_cleared');
+      if (this.data.objective?.type === 'eliminate_all') setTimeout(() => this.finish(true), 1200);
+    }
   }
 
   onPlayerDeath() {
-    setTimeout(() => this.finish(false), 1800);
+    this.logic.fire('player_died');
+    if (this.state !== 'playing') return;
+    if (this.data.player.on_death === 'respawn') setTimeout(() => this.respawnPlayer(), 1100);
+    else setTimeout(() => this.finish(false), 1800);
   }
 
-  finish(won) {
-    if (this.state !== 'playing') return;
+  killPlayer() {
+    if (!this.player.dead) this.player.die();
+  }
+
+  respawnPlayer() {
+    if (this.state === 'ended') return;
+    this.player.respawn(this.logic.respawnPoint());
+  }
+
+  finish(won, text) {
+    if (this.state !== 'playing' && this.state !== 'paused') return;
     this.state = 'ended';
     this.input.enabled = false;
     this.input.unlock();
-    showMenu(won ? 'win' : 'lose', this);
+    this.audio.sfx(won ? 'win' : 'lose');
+    showMenu(won ? 'win' : 'lose', this, text);
   }
 
   updatePickups() {
@@ -191,7 +212,7 @@ class Game {
         }
         if (!any) continue;
         this.take(p, 'Amunisi diambil');
-        this.hud.weapon(pl.weapon);
+        if (pl.weapon) this.hud.weapon(pl.weapon);
       } else if (p.kind === 'weapon') {
         const def = this.data.weapons[p.weapon];
         prompt = this.input.isTouch ? `Ketuk AMBIL untuk ${def.name}` : `Tekan E untuk mengambil ${def.name}`;
@@ -228,7 +249,7 @@ class Game {
     if (pl.dead) eye.y = pl.pos.y + 0.35;
     cam.position.copy(eye);
     let pitch = pl.pitch, yaw = pl.yaw;
-    const w = pl.weapon.def;
+    const w = pl.weapon ? pl.weapon.def : { ads_fov: this.baseFov };
     if (w.scope && pl.ads > 0.9) {
       const steady = this.input.down('ShiftLeft') ? 0.25 : 1;
       pitch += Math.sin(this.time * 0.9) * 0.004 * steady;
@@ -263,9 +284,11 @@ class Game {
     if (this.state === 'playing') {
       this.time += dt;
       this.elapsed += dt;
+      this.logic.pre(dt);
       this.player.update(dt, this.input, settings.sens);
       this.enemies.update(dt);
       this.updatePickups();
+      this.logic.post(dt);
       this.input.endFrame();
       this.applyCamera(dt);
       const pl = this.player;
@@ -273,20 +296,22 @@ class Game {
       this.heartT = (this.heartT || 0) - dt;
       if (lowHp && this.heartT <= 0) { this.audio.heartbeat(); this.heartT = 0.9; }
       // crosshair spread in pixels
-      const def = pl.weapon.def;
-      const sp = def.spread || {};
+      const def = pl.weapon ? pl.weapon.def : null;
+      const sp = (def && def.spread) || {};
       const moving = Math.min(1, (pl.speed || 0) / pl.move.walk);
       const spreadDeg = (sp.hip ?? 3) + moving * (sp.move ?? 2) + pl.bloom + (pl.onGround ? 0 : 4);
       const px = (Math.tan((spreadDeg * Math.PI) / 360) / Math.tan((this.camera.fov * Math.PI) / 360)) * (innerHeight / 2);
-      this.hud.update(dt, pl, px, def.scope && pl.ads > 0.9, this.fps);
+      this.hud.update(dt, pl, def ? px : -1, !!(def && def.scope && pl.ads > 0.9), this.fps);
       this.hud.time(this.elapsed);
       const reloadP = pl.reloadT >= 0 ? pl.reloadT / pl.reloadDur : -1;
       this.viewmodel.update({
         dt, ads: easeInOut(pl.ads), moving: pl.onGround ? Math.min(1, (pl.speed || 0) / 4) : 0, sprint: pl.sprinting,
         reload: reloadP, boltT: pl.boltT, lookDX: pl.lastLook?.[0] || 0, lookDY: pl.lastLook?.[1] || 0,
-        hidden: (def.scope && pl.ads > 0.9) || pl.dead,
+        hidden: !def || (def.scope && pl.ads > 0.9) || pl.dead,
       });
-      this.hud.message(pl.weapon.mag === 0 && pl.weapon.reserve === 0 ? 'Amunisi habis — ganti senjata' : pl.reloadT >= 0 ? 'Mengisi ulang…' : null);
+      const wpn = pl.weapon;
+      this.hud.message(pl.dead ? (this.data.player.on_death === 'respawn' ? 'Kamu jatuh! Kembali ke checkpoint…' : null)
+        : wpn && wpn.mag === 0 && wpn.reserve === 0 ? 'Amunisi habis — ganti senjata' : wpn && pl.reloadT >= 0 ? 'Mengisi ulang…' : null);
     } else {
       // attract mode: slow orbit over the map behind the menu
       this.time += dt;
@@ -328,7 +353,7 @@ function setupSettings(onQualityChange) {
 
 let game = null;
 
-function showMenu(kind, g) {
+function showMenu(kind, g, customText) {
   const menu = $('#menu');
   menu.hidden = false;
   const startBtn = $('#start');
@@ -345,17 +370,18 @@ function showMenu(kind, g) {
     addRestart(g);
   } else {
     const won = kind === 'win';
-    title.textContent = won ? 'Misi Berhasil' : 'Kamu Gugur';
-    desc.textContent = won ? 'Pelabuhan sudah bersih. Kerja bagus, operator.' : 'Musuh masih menguasai dermaga. Gunakan perlindungan dan coba lagi.';
+    const shooter = g.totalEnemies > 0;
+    title.textContent = won ? (shooter ? 'Misi Berhasil' : 'Kamu Menang!') : (shooter ? 'Kamu Gugur' : 'Kamu Kalah');
+    desc.textContent = customText || (won ? (shooter ? 'Area sudah bersih. Kerja bagus!' : 'Selamat, kamu berhasil menyelesaikan game ini.')
+      : (shooter ? 'Musuh masih bertahan. Gunakan perlindungan dan coba lagi.' : 'Jangan menyerah, coba lagi!'));
     const s = g.player.stats;
     const acc = s.shots ? Math.round((s.hits / s.shots) * 100) : 0;
     const m = Math.floor(g.elapsed / 60), sec = Math.floor(g.elapsed % 60);
-    stats.innerHTML = [
-      ['Musuh dilumpuhkan', `${g.totalEnemies - g.enemies.alive}/${g.totalEnemies}`],
-      ['Waktu', `${m}:${String(sec).padStart(2, '0')}`],
-      ['Akurasi', `${acc}%`],
-      ['Tembakan kepala', `${s.heads}`],
-    ].map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('');
+    const rows = [['Waktu', `${m}:${String(sec).padStart(2, '0')}`]];
+    if (shooter) rows.push(['Musuh dilumpuhkan', `${g.totalEnemies - g.enemies.alive}/${g.totalEnemies}`], ['Akurasi', `${acc}%`], ['Tembakan kepala', `${s.heads}`]);
+    if (g.logic.usesCoins) rows.push(['Koin', g.logic.totalCoins ? `${g.logic.coins}/${g.logic.totalCoins}` : `${g.logic.coins}`]);
+    if (g.logic.usesScore) rows.push(['Skor', `${g.logic.score}`]);
+    stats.innerHTML = rows.map(([k, v]) => `<div class="stat"><span>${k}</span><b>${escapeHtml(v)}</b></div>`).join('');
     stats.hidden = false;
     startBtn.textContent = 'Main lagi';
     startBtn.onclick = () => { removeRestart(); g.restart(); };
@@ -386,8 +412,12 @@ function presentPackage(pkg) {
   $('[data-menu-desc]').textContent = s.description || '';
   const chips = [];
   if (s.genre) chips.push(s.genre.toUpperCase());
-  chips.push(`${(s.enemies || []).length} musuh`);
-  chips.push(`${Object.keys(s.weapons || {}).length} senjata`);
+  const nEnemies = (s.enemies || []).length + (s.objects || []).filter((o) => o.type === 'enemy').length;
+  if (nEnemies) chips.push(`${nEnemies} musuh`);
+  if (Object.keys(s.weapons || {}).length) chips.push(`${Object.keys(s.weapons).length} senjata`);
+  const nCoins = (s.objects || []).filter((o) => o.type === 'coin').length;
+  if (nCoins) chips.push(`${nCoins} koin`);
+  if ((s.rules || []).length) chips.push(`${s.rules.length} aturan`);
   chips.push('1 pemain');
   $('[data-menu-chips]').innerHTML = chips.map((c) => `<span class="chip">${escapeHtml(c)}</span>`).join('');
   $('[data-keys]').hidden = matchMedia('(pointer: coarse)').matches;
@@ -428,15 +458,34 @@ $('#file').onchange = async (e) => {
     try {
       const pkg = await loadPackageFromBuffer(buf);
       presentPackage(pkg);
-      game.pkg = pkg; game.data = pkg.scene; game.build();
+      game.pkg = pkg; game.data = expandScene(pkg.scene); game.build();
     } catch (err) { showError(err.message); }
     return;
   }
   boot(async () => loadPackageFromBuffer(await f.arrayBuffer()));
 };
 
+// Embedded in BLOXA Studio ("Coba main"): the package arrives by postMessage from the same origin.
+const EMBED = new URLSearchParams(location.search).get('embed') === '1';
+function backToStudio() { parent.postMessage({ type: 'bloxa-exit' }, location.origin); }
+if (EMBED) {
+  $('#openFile').hidden = true;
+  const back = document.createElement('button');
+  back.id = 'backStudio';
+  back.textContent = 'Kembali ke Studio';
+  back.onclick = () => { game?.input.unlock(); backToStudio(); };
+  $('#start').after(back);
+  addEventListener('keydown', (e) => { if (e.code === 'F2') backToStudio(); });
+}
+
 if (!window.WebGLRenderingContext) {
   showError('Browser ini tidak mendukung WebGL.');
+} else if (EMBED) {
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.type !== 'bloxa-load' || !(e.data.buffer instanceof ArrayBuffer)) return;
+    boot(() => loadPackageFromBuffer(e.data.buffer));
+  });
+  parent.postMessage({ type: 'bloxa-ready' }, location.origin);
 } else {
   const pkgUrl = new URLSearchParams(location.search).get('pkg') || DEFAULT_PKG;
   if (!/^[A-Za-z0-9_./-]+\.bloxa$/.test(pkgUrl) || pkgUrl.includes('..') || pkgUrl.startsWith('/')) showError('Alamat paket tidak valid.');

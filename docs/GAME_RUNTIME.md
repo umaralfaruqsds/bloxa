@@ -51,6 +51,25 @@ server (`private.validate_manifest`): allowed paths only, no `scripts`, `max_pla
 }
 ```
 
+### Objects and rules (BLOXA Studio, all optional)
+
+```jsonc
+"objects": [ { "id": "lava3", "type": "hazard", "pos": [0, -0.3, -8], "size": [14, 0.4, 14] },
+             { "id": "pintu5", "type": "door", "pos": [0, 6.5, -16], "size": [6, 4, 0.3] } ],
+"rules":   [ { "id": "r1", "when": { "event": "touch", "target": "lava3" }, "do": [ { "action": "kill" } ] },
+             { "id": "r2", "when": { "event": "coins_at_least", "count": 5 },
+               "do": [ { "action": "open", "target": "pintu5" }, { "action": "message", "text": "Pintu terbuka!" } ] } ],
+"player":  { "on_death": "respawn" }
+```
+
+* Object types: `block stairs spawn checkpoint finish coin hazard door mover trampoline enemy weapon health ammo light sign`.
+  Static objects are merged into `blocks` at load; interactive ones (doors, movers, coins…) stay live.
+* Events: `start touch coins_at_least score_at_least enemies_cleared timer_done player_died`.
+  Actions: `win lose kill respawn add_score add_coins open close show hide message start_timer sound`.
+* The vocabulary lives in `web/play/js/schema.js` and is validated identically by the player, BLOXA Studio and
+  `scripts/pack-game.mjs`. Rules are data interpreted by the engine: nothing in a package is executable.
+* `weapons`, `enemies` and `player.loadout` are optional, so parkour / collect / time-trial games need no weapons.
+
 * Units are metres, Y is up, `yaw` is in degrees clockwise from north (−Z).
 * Blocks are axis-aligned boxes. Materials: `asphalt concrete container roof metal wood sandbag brick dirt paint hazard
   lamp glass water` (procedural textures with normal maps; `color` tints them).
@@ -72,6 +91,15 @@ quality presets.
 * **Android**: Play asks the C++ core for a 10-minute signed URL (`games.package_url`), then `PlayerActivity` runs the
   player from `assets/play` in a full-screen WebView on a private origin; only the package is fetched from the network.
 * Both record a play (`record_play`). The player files are copied from `web/play` at build time (Gradle).
+
+## BLOXA Studio (`web/studio/`)
+No-code editor (design: `docs/superpowers/specs/2026-12-01-bloxa-studio-design.md`). Big 3D viewport, object hotbar,
+right panel with **Sifat** (properties) and **Aturan** (when… then… rules), world settings when nothing is selected.
+Place (click), drag to move, arrows / size handles, rotate 90°, duplicate, undo/redo, autosave, **Coba main** (the
+real player embedded via `play/?embed=1` + postMessage), **Simpan** (.bloxa download), **Unggah** (Desktop only:
+`POST api/upload` on the loopback server → create game if needed → next version → moderator review).
+Desktop: Developer → **Buka BLOXA Studio** or **Edit di Studio** on a game (opens its newest package).
+Standalone: `cd web && python -m http.server 8080` → `http://localhost:8080/studio/` (everything but Unggah).
 
 ## Publishing a game
 Since migration 0012 every account can create games (limit 100, no developer application). Desktop → Developer →

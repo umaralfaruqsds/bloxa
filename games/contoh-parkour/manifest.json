@@ -1,0 +1,8 @@
+{
+  "format": "bloxa-package",
+  "format_version": "1",
+  "runtime": "bloxa-scene-v1",
+  "entry_scene": "scenes/main.json",
+  "title": "Contoh Parkour",
+  "max_players": 1
+}

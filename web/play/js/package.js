@@ -1,6 +1,7 @@
 // BLOXA package loader: reads a .bloxa (ZIP) and validates it exactly like the platform rules
 // (shared/contracts/games/game-package-manifest.schema.json + private.validate_manifest).
 // Packages are DATA ONLY. Nothing inside a package is ever executed.
+import { validateLogic } from './schema.js';
 
 const MAX_FILE = 32 * 1024 * 1024;
 const MAX_TOTAL = 96 * 1024 * 1024;
@@ -65,7 +66,8 @@ export function validateScene(s) {
   if (!s || typeof s !== 'object') fail('bukan objek');
   if (s.format !== 'bloxa-scene' || s.format_version !== '1') fail('format harus bloxa-scene versi 1');
   if ('scripts' in s || 'script' in s) fail('script tidak diizinkan');
-  if (!Array.isArray(s.blocks) || s.blocks.length === 0 || s.blocks.length > 5000) fail('blocks harus 1–5000 item');
+  if (!Array.isArray(s.blocks) || s.blocks.length > 5000) fail('blocks maksimal 5000 item');
+  if (s.blocks.length === 0 && !(s.objects || []).length) fail('game masih kosong');
   s.blocks.forEach((b, i) => {
     if (!isVec(b.pos, 3) || !isVec(b.size, 3) || typeof b.material !== 'string') fail(`block #${i}`);
     if (b.size.some((v) => v <= 0 || v > 400)) fail(`ukuran block #${i}`);
@@ -83,6 +85,11 @@ export function validateScene(s) {
     if (!['health', 'ammo', 'weapon'].includes(p.kind) || !isVec(p.pos, 3)) fail(`pickup #${i}`);
     if (p.kind === 'weapon' && !weapons[p.weapon]) fail(`pickup #${i}: senjata tidak ada`);
   });
+  validateLogic(s, fail);
+  for (const o of s.objects || []) {
+    if (o.type === 'enemy' && !types[o.enemy || 'rifleman']) fail(`musuh "${o.id}": tipe tidak ada`);
+    if (o.type === 'weapon' && !weapons[o.weapon]) fail(`senjata "${o.id}" tidak didefinisikan`);
+  }
 }
 
 // --- minimal ZIP reader (store + deflate via DecompressionStream) ------------------

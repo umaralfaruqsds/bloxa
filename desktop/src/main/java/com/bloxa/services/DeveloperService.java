@@ -105,6 +105,30 @@ public final class DeveloperService {
         });
     }
 
+    /** The newest uploaded package of one of the developer's own games (any status), for editing in BLOXA Studio. */
+    public CompletableFuture<java.util.Optional<byte[]>> latestPackage(UUID gameId) {
+        return ctx.async(() -> {
+            List<Games.GameVersion> list = ctx.client().call(Endpoints.Route.of(Endpoints.GAME_VERSIONS).with("id", gameId), null, VERSIONS);
+            for (Games.GameVersion v : list) {
+                if (v.packagePath() == null) continue;
+                return java.util.Optional.of(ctx.client().download("game-packages", v.packagePath(), (int) MAX_PACKAGE_BYTES));
+            }
+            return java.util.Optional.<byte[]>empty();
+        });
+    }
+
+    /** Next free version label after the developer's existing versions (1.0.0 when there are none). */
+    public static String nextFreeVersion(List<Games.GameVersion> existing) {
+        int[] best = null;
+        for (Games.GameVersion v : existing) {
+            String n = normalizeVersion(v.versionLabel());
+            if (n == null) continue;
+            int[] p = java.util.Arrays.stream(n.split("\\.")).mapToInt(Integer::parseInt).toArray();
+            if (best == null || java.util.Arrays.compare(p, best) > 0) best = p;
+        }
+        return best == null ? "1.0.0" : nextVersion(best[0] + "." + best[1] + "." + best[2]);
+    }
+
     public CompletableFuture<Void> withdraw(UUID gameId) {
         return ctx.run(() -> ctx.client().callVoid(Endpoints.Route.of(Endpoints.WITHDRAW_PUBLICATION), Map.of("p_game_id", gameId)));
     }

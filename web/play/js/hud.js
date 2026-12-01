@@ -13,6 +13,7 @@ export class Hud {
       hit: $('[data-hit]'), xhair: $('[data-xhair]'), vignette: $('[data-vignette]'), dmg: $('[data-dmg]'), scope: $('[data-scope]'),
       prompt: $('[data-prompt]'), msg: $('[data-msg]'), compass: $('[data-compass]'), fps: $('[data-fps]'),
       useBtn: document.querySelector('[data-btn="use"]'),
+      ammo: $('.ammo'), stats: $('[data-stats]'), banner: $('[data-banner]'),
     };
     this.hitT = 0;
     this.vig = 0;
@@ -26,6 +27,8 @@ export class Hud {
   show(v) { this.root.hidden = !v; }
 
   weapon(w) {
+    this.el.ammo.hidden = !w;
+    if (!w) return;
     this.el.wname.textContent = w.def.name;
     this.el.count.innerHTML = `${w.mag}<small> / ${w.reserve}</small>`;
     this.el.count.classList.toggle('low', w.mag <= Math.ceil(w.def.magazine * 0.25));
@@ -34,7 +37,27 @@ export class Hud {
 
   objective(title, left, total) {
     this.el.objTitle.textContent = title;
-    this.el.objLeft.textContent = `Musuh tersisa: ${left}/${total}`;
+    this.el.objLeft.textContent = total ? `Musuh tersisa: ${left}/${total}` : '';
+  }
+
+  /** Coins / score / countdown from rules; null hides an item. */
+  stats({ coins, totalCoins, score, timer }) {
+    const parts = [];
+    if (coins !== null) parts.push(`🪙 ${coins}${totalCoins ? ` / ${totalCoins}` : ''}`);
+    if (score !== null) parts.push(`⭐ ${score}`);
+    if (timer !== null) parts.push(`⏱ ${Math.ceil(timer)}`);
+    const html = parts.map((p) => `<span>${p}</span>`).join('');
+    if (html !== this.lastStats) { this.el.stats.innerHTML = html; this.lastStats = html; }
+    this.el.stats.hidden = parts.length === 0;
+  }
+
+  /** Big message from a rule ("Pintu terbuka!"); null clears it. */
+  banner(text, seconds = 3) {
+    clearTimeout(this.bannerT);
+    if (!text) { this.el.banner.hidden = true; return; }
+    this.el.banner.textContent = text;
+    this.el.banner.hidden = false;
+    this.bannerT = setTimeout(() => { this.el.banner.hidden = true; }, seconds * 1000);
   }
 
   time(sec) {
@@ -100,7 +123,7 @@ export class Hud {
     const g = 4 + spreadPx;
     xs[0].style.top = `${-g - 9}px`; xs[1].style.top = `${g}px`;
     xs[2].style.left = `${-g - 9}px`; xs[3].style.left = `${g}px`;
-    this.el.xhair.style.opacity = player.ads > 0.5 || player.sprinting ? '0' : '1';
+    this.el.xhair.style.opacity = spreadPx < 0 || player.ads > 0.5 || player.sprinting ? '0' : '1';
     this.el.scope.hidden = !scoped;
 
     for (const ind of this.indicators) {

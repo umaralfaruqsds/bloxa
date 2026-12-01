@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>BLOXA Studio</title>
+  <meta name="theme-color" content="#0A0B0F">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='11,6 19,10.5 11,15 3,10.5' fill='%23A996FF'/%3E%3Cpolygon points='3,10.5 11,15 11,23 3,18.5' fill='%237B61FF'/%3E%3Cpolygon points='19,10.5 19,18.5 11,23 11,15' fill='%235536E0'/%3E%3C/svg%3E">
+  <style>
+    :root { --bg:#0A0B0F; --s1:#15181F; --s2:#1C2029; --s3:#252A35; --bd:#262B36; --bd2:#353B4A; --tx:#F3F4F7; --mu:#A0A6B4; --sub:#6E7584;
+            --ac:#7B61FF; --cy:#22D3EE; --ok:#22c55e; --danger:#F43F5E; font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif; }
+    * { box-sizing:border-box; }
+    html, body { margin:0; height:100%; background:var(--bg); color:var(--tx); overflow:hidden; font-size:13px; }
+    button, input, select, textarea { font:inherit; color:inherit; }
+    button { cursor:pointer; background:var(--s2); border:1px solid var(--bd); border-radius:8px; padding:6px 10px; }
+    button:hover { border-color:var(--bd2); background:var(--s3); }
+    button.primary { background:var(--ac); border-color:var(--ac); color:#fff; font-weight:600; }
+    button.danger { color:#ffb3c0; }
+    button:disabled { opacity:.5; cursor:default; }
+    input, select, textarea { background:var(--s2); border:1px solid var(--bd); border-radius:7px; padding:5px 7px; min-width:0; }
+    input:focus, select:focus, textarea:focus { outline:2px solid rgba(123,97,255,.6); border-color:var(--ac); }
+    textarea { resize:vertical; min-height:56px; width:100%; }
+    [hidden] { display:none !important; }
+
+    .app { display:grid; grid-template-rows:48px 1fr 92px; height:100%; }
+    .top { display:flex; align-items:center; gap:8px; padding:0 12px; background:var(--s1); border-bottom:1px solid var(--bd); }
+    .logo { display:flex; align-items:center; gap:8px; font-weight:700; letter-spacing:.06em; margin-right:6px; white-space:nowrap; }
+    .logo svg { width:22px; height:22px; } .logo b { color:var(--ac); }
+    .gname { font-weight:600; color:var(--mu); max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .dirty { color:var(--cy); font-size:11px; }
+    .sp { flex:1; }
+    .play { background:var(--ok); border-color:var(--ok); color:#06210f; font-weight:700; padding:7px 14px; }
+
+    .main { display:flex; min-height:0; }
+    .view { position:relative; flex:1; min-width:0; }
+    #viewport { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; outline:none; }
+    .tools { position:absolute; left:12px; top:12px; display:flex; gap:6px; flex-wrap:wrap; }
+    .tools button { background:rgba(21,24,31,.88); backdrop-filter:blur(6px); }
+    .tools button.on { background:var(--ac); border-color:var(--ac); color:#fff; }
+    .hint { position:absolute; left:12px; bottom:12px; background:rgba(10,11,15,.72); padding:7px 10px; border-radius:8px; color:var(--mu); max-width:70%; pointer-events:none; }
+    .hint b { color:var(--tx); }
+    .panel { width:320px; background:var(--s1); border-left:1px solid var(--bd); overflow:auto; }
+
+    .dock { display:flex; gap:6px; align-items:center; padding:8px 10px; background:var(--s1); border-top:1px solid var(--bd); overflow-x:auto; }
+    .item { flex:0 0 auto; width:76px; height:72px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; border-radius:12px;
+            background:var(--s2); border:1px solid var(--bd); font-size:11px; line-height:1.1; text-align:center; }
+    .item i { font-style:normal; font-size:24px; }
+    .item.on { background:rgba(123,97,255,.35); border-color:var(--ac); }
+
+    /* panel */
+    .pwrap { display:flex; flex-direction:column; min-height:100%; }
+    .phead { display:flex; gap:10px; align-items:center; padding:14px 14px 10px; }
+    .picon { font-size:26px; width:42px; height:42px; display:grid; place-items:center; background:var(--s2); border-radius:10px; }
+    .ptitle { font-weight:700; font-size:15px; } .psub { color:var(--mu); font-size:12px; }
+    .tabs { display:flex; gap:6px; padding:0 14px 8px; }
+    .tabs button { flex:1; } .tabs button.on { background:var(--ac); border-color:var(--ac); color:#fff; }
+    .pbody { padding:6px 14px 12px; display:flex; flex-direction:column; gap:9px; flex:1; }
+    .pbody h4 { margin:12px 0 0; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--mu); }
+    .prow { display:grid; grid-template-columns:92px 1fr; gap:8px; align-items:center; }
+    .prow label { color:var(--mu); }
+    .pctl { display:flex; gap:5px; align-items:center; min-width:0; flex-wrap:wrap; }
+    .pctl > input[type=number] { width:60px; flex:1; }
+    .pctl > input[type=text], .pctl > select, .pctl > textarea { flex:1; width:100%; }
+    .unit { color:var(--sub); font-size:12px; }
+    .pcheck { display:flex; gap:8px; align-items:center; color:var(--tx); }
+    .checks { display:flex; flex-direction:column; gap:4px; }
+    .swatches { display:flex; gap:4px; flex-wrap:wrap; align-items:center; }
+    .sw { width:22px; height:22px; padding:0; border-radius:6px; border:2px solid transparent; }
+    .sw.on { border-color:#fff; }
+    .swatches input[type=color] { width:28px; height:24px; padding:0; border:none; background:none; }
+    .phint { color:var(--sub); font-size:12px; line-height:1.45; margin:2px 0; }
+    .pactions { display:flex; gap:6px; padding:10px 14px 14px; border-top:1px solid var(--bd); }
+    .pactions button { flex:1; }
+    .rule { background:var(--s2); border:1px solid var(--bd); border-left:3px solid var(--ac); border-radius:8px; padding:8px 10px; cursor:pointer; line-height:1.5; }
+    .rule:hover { border-color:var(--bd2); }
+    .rule b { color:var(--cy); font-weight:700; }
+    .rule.editing { cursor:default; display:flex; flex-direction:column; gap:6px; border-left-color:var(--cy); }
+    .rlabel { font-weight:700; color:var(--cy); font-size:11px; letter-spacing:.1em; }
+    .arow { display:flex; gap:5px; flex-wrap:wrap; align-items:center; }
+    .arow select { flex:1 1 140px; } .arow input[type=text] { flex:1 1 100%; } .arow input[type=number] { width:70px; }
+    .arow .x { padding:4px 8px; }
+    .addrule, .addact { border-style:dashed; color:var(--mu); }
+    .rbtns { display:flex; gap:6px; margin-top:4px; } .rbtns button { flex:1; }
+    .warn { color:#ffcf6b; font-size:12px; }
+    .olist { display:flex; flex-direction:column; gap:3px; max-height:320px; overflow:auto; }
+    .oitem { display:flex; gap:8px; text-align:left; background:transparent; border-color:transparent; padding:5px 6px; }
+    .oitem:hover { background:var(--s2); }
+    input[type=search] { width:100%; }
+
+    /* overlays */
+    .toast { position:fixed; left:50%; bottom:110px; transform:translateX(-50%); background:var(--s3); border:1px solid var(--bd2); padding:9px 14px; border-radius:10px;
+             box-shadow:0 10px 30px rgba(0,0,0,.5); z-index:50; max-width:80vw; }
+    .toast.err { border-color:var(--danger); color:#ffd0d8; }
+    .modal { position:fixed; inset:0; background:rgba(0,0,0,.55); display:grid; place-items:center; z-index:40; }
+    .card { width:min(520px, calc(100vw - 32px)); background:var(--s1); border:1px solid var(--bd); border-radius:14px; padding:20px; }
+    .card h2 { margin:0 0 8px; } .card p { color:var(--mu); line-height:1.5; }
+    .card .row { display:flex; gap:8px; margin-top:16px; flex-wrap:wrap; } .card .row button { flex:1; }
+    .tpl { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+    .tpl button { text-align:left; padding:12px; } .tpl b { display:block; margin-bottom:3px; } .tpl span { color:var(--mu); font-size:12px; }
+    #playFrame { position:fixed; inset:0; width:100%; height:100%; border:0; z-index:60; background:#000; }
+    @media (max-width: 900px) { .panel { width:270px; } .gname { display:none; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div class="logo">
+        <svg viewBox="0 0 24 24"><polygon points="11,6 19,10.5 11,15 3,10.5" fill="#A996FF"/><polygon points="3,10.5 11,15 11,23 3,18.5" fill="#7B61FF"/><polygon points="19,10.5 19,18.5 11,23 11,15" fill="#5536E0"/><polygon points="18,1 22,3.25 18,5.5 14,3.25" fill="#7BE7F7"/><polygon points="14,3.25 18,5.5 18,9.5 14,7.25" fill="#22D3EE"/><polygon points="22,3.25 22,7.25 18,9.5 18,5.5" fill="#0EA5C4"/></svg>
+        BLOXA <b>Studio</b>
+      </div>
+      <button id="undo" title="Urungkan (Ctrl+Z)">↶</button>
+      <button id="redo" title="Ulangi (Ctrl+Y)">↷</button>
+      <span class="gname" id="gname"></span><span class="dirty" id="dirty"></span>
+      <span class="sp"></span>
+      <button id="new" title="Game baru">＋ Baru</button>
+      <button id="open" title="Buka file .bloxa">📂 Buka</button>
+      <button id="save" title="Simpan file .bloxa (Ctrl+S)">💾 Simpan</button>
+      <button id="upload" title="Kirim ke BLOXA untuk direview">⬆ Unggah</button>
+      <button id="play" class="play" title="Coba main (F5)">▶ Coba main</button>
+      <input type="file" id="file" accept=".bloxa,application/zip" hidden>
+    </header>
+
+    <div class="main">
+      <div class="view">
+        <canvas id="viewport" tabindex="0"></canvas>
+        <div class="tools" id="tools" hidden>
+          <button id="tMove" class="on" title="Geser dengan panah (G)">✥ Pindah</button>
+          <button id="tSize" title="Ubah ukuran dengan kotak di sisi (T)">⤢ Ukuran</button>
+          <button id="tRot" title="Putar 90° (R)">⟳ Putar</button>
+          <button id="tDup" title="Duplikat (Ctrl+D)">⧉ Duplikat</button>
+          <button id="tDel" title="Hapus (Delete)">🗑 Hapus</button>
+        </div>
+        <div class="hint" id="hint"></div>
+      </div>
+      <aside class="panel" id="panel"></aside>
+    </div>
+
+    <nav class="dock" id="dock"></nav>
+  </div>
+
+  <div class="modal" id="welcome" hidden>
+    <div class="card">
+      <h2>Selamat datang di BLOXA Studio</h2>
+      <p>Bikin game tanpa coding: pilih benda di bawah, klik di dunia untuk menaruhnya, lalu beri aturan "Ketika… maka…". Tekan <b>▶ Coba main</b> kapan saja.</p>
+      <div class="tpl">
+        <button id="wBlank"><b>🌱 Dunia kosong</b><span>Lantai rumput + titik mulai</span></button>
+        <button id="wSample"><b>🏃 Contoh parkour</b><span>Koin, lava, pintu, platform gerak, finish</span></button>
+        <button id="wOpen"><b>📂 Buka file .bloxa</b><span>Lanjutkan game yang sudah ada</span></button>
+        <button id="wResume" hidden><b>⏪ Lanjutkan terakhir</b><span id="wResumeName"></span></button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

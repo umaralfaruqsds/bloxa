@@ -40,3 +40,6 @@ dist/
 
 # download site build output (scripts/build-web.ps1)
 web/downloads/
+
+# brainstorming mockups (local only)
+.superpowers/
