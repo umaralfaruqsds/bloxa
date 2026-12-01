@@ -395,6 +395,8 @@ export class Editor {
     const hit = this.pick(e);
     if (hit && hit.gizmo) { this.beginGizmo(hit, e); return; }
     if (hit && hit.id) {
+      // touch: the first tap only selects (a one-finger drag on an unselected object turns the camera instead)
+      if (e.pointerType === 'touch' && hit.id !== this.selected) { this.drag = { kind: 'orbit-or-click' }; return; } // a tap selects on release
       if (hit.id !== this.selected) this.select(hit.id);
       const o = this.doc.get(hit.id);
       // dragging the body moves it on the horizontal plane (the main floor is too big to drag by accident)
@@ -546,7 +548,7 @@ export class Editor {
     this.sun.position.copy(this.target).addScaledVector(this.sunDir, 150);
     this.sun.target.position.copy(this.target);
     if (this.gizmo.visible) {
-      const s = this.camera.position.distanceTo(this.gizmo.position) * 0.11;
+      const s = this.camera.position.distanceTo(this.gizmo.position) * 0.11 * (this.touchScale || 1);
       for (const a of this.arrows) a.scale.setScalar(s);
       for (const h of this.handles) h.scale.setScalar(s * 0.9);
     }

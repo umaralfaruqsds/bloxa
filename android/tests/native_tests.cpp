@@ -391,6 +391,44 @@ TEST(viewing_a_game_records_it_in_recently_viewed_newest_first) {
     fs::remove_all(dir);
 }
 
+TEST(studio_upload_creates_game_uploads_binary_and_submits) {
+    auto t = std::make_shared<FakeTransport>();
+    fs::path dir = fs::temp_directory_path() / ("bloxa-studio-test-" + bloxa::util::uuid_v4());
+    bloxa::app::App app(kConfig, t, std::make_shared<bloxa::MemorySessionStore>(), dir.string());
+    long long future = bloxa::util::now_epoch_seconds() + 3600;
+    t->reply(200, session_json("tok1", "ref1", future));
+    CHECK(json::parse(app.dispatch("auth.sign_in", R"({"email":"a@b.co","password":"pw-123456789"})"))["ok"].get<bool>());
+    const std::string gid = "11111111-2222-3333-4444-555555555555";
+    t->reply(201, json::array({{{"id", gid}}}).dump())          // create game
+        .reply(200, "[]")                                         // versions
+        .reply(201, R"([{"id":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}])")  // create version
+        .reply(200, R"({"Key":"game-packages/x"})")              // storage upload
+        .reply(200, R"({"id":"p1","status":"pending"})");         // submit
+    const size_t before = t->requests.size();
+    json args{{"title", "Tes Studio"}, {"description", "Halo"}, {"package_b64", "UEsDBAD_"},
+              {"sha256", std::string(64, 'a')}, {"manifest", {{"format", "bloxa-package"}, {"title", "Tes Studio"}}}};
+    json r = json::parse(app.dispatch("dev.publish_package", args.dump()));
+    CHECK(r["ok"].get<bool>());
+    CHECK_EQ(r["data"]["gameId"].get<std::string>(), gid);
+    CHECK_EQ(r["data"]["version"].get<std::string>(), std::string("1.0.0"));
+    const auto& reqs = t->requests;
+    CHECK_EQ(reqs.size() - before, std::size_t(5));
+    CHECK_EQ(reqs[before].method + " " + reqs[before].url.substr(reqs[before].url.find("/rest")), std::string("POST /rest/v1/games"));
+    const auto& up = reqs[before + 3];
+    CHECK_EQ(up.url, std::string("https://example.supabase.co/storage/v1/object/game-packages/") + gid + "/v1.0.0.bloxa");
+    CHECK_EQ(header(up, "Content-Type"), std::string("application/zip"));
+    CHECK_EQ(header(up, "Authorization"), std::string("Bearer tok1"));
+    CHECK(up.body && *up.body == std::string("PK\x03\x04\x00\xff", 6)); // binary-safe, NUL byte included
+    json submit = json::parse(*reqs[before + 4].body);
+    CHECK_EQ(submit["p_package_path"].get<std::string>(), gid + "/v1.0.0.bloxa");
+    // scripts in the manifest are refused before anything is sent
+    json bad = args; bad["manifest"]["scripts"] = json::array({"x.lua"});
+    CHECK_EQ(json::parse(app.dispatch("dev.publish_package", bad.dump()))["error"]["code"].get<std::string>(), std::string("INVALID_PACKAGE"));
+    CHECK_EQ(bloxa::DeveloperService::next_free_version(json::array({{{"version_label", "1.0.0"}}, {{"version_label", "1.2.3"}}, {{"version_label", "x"}}})),
+             std::string("1.2.4"));
+    fs::remove_all(dir);
+}
+
 int main() {
     for (auto& t : registry()) {
         g_current = t.name;

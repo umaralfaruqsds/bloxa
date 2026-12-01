@@ -137,6 +137,15 @@ public:
     std::vector<models::Game> my_games();
     nlohmann::json versions(const std::string& game_id);
     nlohmann::json stats(const std::string& game_id);  // last 30 days, newest first
+    /**
+     * BLOXA Studio upload: creates the game when game_id is empty, then uploads the .bloxa as the next free version
+     * and submits it for moderator review. Returns {gameId, version}.
+     */
+    nlohmann::json publish_package(const std::string& game_id, const std::string& title, const std::string& description,
+                                   const std::string& zip, const std::string& sha256, const nlohmann::json& manifest);
+    /** Signed URL of the newest package of one of my games (any status), for editing in BLOXA Studio. */
+    nlohmann::json latest_package_url(const std::string& game_id);
+    static std::string next_free_version(const nlohmann::json& versions);
 private:
     ServiceContext& ctx_;
 };

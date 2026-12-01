@@ -1,6 +1,7 @@
 #include "core/services/services.hpp"
 
 #include <regex>
+#include <array>
 
 #include <algorithm>
 
@@ -265,6 +266,74 @@ nlohmann::json DeveloperService::versions(const std::string& game_id) {
 
 nlohmann::json DeveloperService::stats(const std::string& game_id) {
     return ctx_.client().call(Route::named("game_stats").with("id", game_id));
+}
+
+namespace {
+const std::regex kUuid("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$");
+const std::regex kPackagePath("^[0-9a-f-]{36}/[A-Za-z0-9._-]{1,120}\\.bloxa$");
+
+json signed_package(ServiceContext& ctx, const std::string& path) {
+    if (!std::regex_match(path, kPackagePath)) throw BloxaError("INVALID_PACKAGE", "The package path is not valid.");
+    json r = ctx.client().call(Route::of("POST /storage/v1/object/sign/game-packages/" + path), json{{"expiresIn", 600}});
+    std::string signed_path = r.is_object() ? r.value("signedURL", r.value("signedUrl", std::string())) : std::string();
+    if (signed_path.empty() || signed_path.front() != '/') throw BloxaError("SERVER_ERROR", "Could not prepare the game download.");
+    return json{{"url", ctx.client().config().supabase_url + "/storage/v1" + signed_path}};
+}
+}  // namespace
+
+std::string DeveloperService::next_free_version(const json& versions) {
+    std::array<int, 3> best{-1, -1, -1};
+    static const std::regex kLabel("^(\\d{1,4})\\.(\\d{1,4})\\.(\\d{1,4})$");
+    for (const auto& v : versions) {
+        std::smatch m;
+        const std::string label = v.value("version_label", std::string());
+        if (!std::regex_match(label, m, kLabel)) continue;
+        std::array<int, 3> cur{std::stoi(m[1]), std::stoi(m[2]), std::stoi(m[3])};
+        if (cur > best) best = cur;
+    }
+    if (best[0] < 0) return "1.0.0";
+    return std::to_string(best[0]) + "." + std::to_string(best[1]) + "." + std::to_string(std::min(9999, best[2] + 1));
+}
+
+json DeveloperService::publish_package(const std::string& game_id, const std::string& title, const std::string& description,
+                                       const std::string& zip, const std::string& sha256, const json& manifest) {
+    ctx_.require_user_id();
+    if (zip.empty() || zip.size() > 50u * 1024 * 1024) throw BloxaError("INVALID_PACKAGE", "Packages must be between 1 byte and 50 MB.");
+    static const std::regex kSha("^[a-f0-9]{64}$");
+    if (!std::regex_match(sha256, kSha)) throw BloxaError("VALIDATION_FAILED", "package_sha256 must be a lower-case hex SHA-256.");
+    if (!manifest.is_object() || manifest.contains("scripts")) throw BloxaError("INVALID_PACKAGE", "Scripts are not allowed in V2 packages.");
+    std::string id = game_id;
+    if (id.empty()) {
+        std::string t = title.size() < 3 ? std::string("Game BLOXA Studio") : title.substr(0, 60);
+        json created = ctx_.client().call(Route::named("create_game"), json{{"title", t}, {"description", description.substr(0, 900)}},
+                                          {{"Prefer", "return=representation"}});
+        if (!created.is_array() || created.empty()) throw BloxaError("SERVER_ERROR", "Could not create the game.");
+        id = created[0].value("id", std::string());
+    }
+    if (!std::regex_match(id, kUuid)) throw BloxaError("VALIDATION_FAILED", "Unknown game.");
+    const std::string label = next_free_version(versions(id));
+    json version = ctx_.client().call(Route::named("create_version"),
+                                      json{{"game_id", id}, {"version_label", label}, {"changelog", "Dibuat dengan BLOXA Studio"}},
+                                      {{"Prefer", "return=representation"}});
+    if (!version.is_array() || version.empty()) throw BloxaError("SERVER_ERROR", "Could not create the version.");
+    const std::string path = id + "/v" + label + ".bloxa";
+    ctx_.client().execute(Route::of("POST /storage/v1/object/game-packages/" + path), zip,
+                          {{"Content-Type", "application/zip"}, {"x-upsert", "true"}}, true);
+    ctx_.client().call(Route::named("submit_version"),
+                       json{{"p_version_id", version[0].value("id", std::string())}, {"p_package_path", path},
+                            {"p_package_sha256", sha256}, {"p_manifest", manifest}});
+    return json{{"gameId", id}, {"version", label}};
+}
+
+json DeveloperService::latest_package_url(const std::string& game_id) {
+    for (const auto& v : versions(game_id)) {
+        if (v.contains("package_path") && v["package_path"].is_string()) {
+            json r = signed_package(ctx_, v["package_path"].get<std::string>());
+            r["sha256"] = v.value("package_sha256", json(nullptr));
+            return r;
+        }
+    }
+    return nullptr;
 }
 
 // ---------------------------------------------------------------- additions (V2 UI)

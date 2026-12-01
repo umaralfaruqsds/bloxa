@@ -303,8 +303,32 @@ final class AccountScreens {
                 list.addView(r, Ui.matchWidth());
             }
         }, e -> { list.removeAllViews(); list.addView(Ui.error(m, e, this::developer)); });
-        return m.scroll(head, tiles, Ui.sectionHeader(m, "Your games", null, null), list,
-                Ui.subtle(m, "Create games and submit .bloxa packages from BLOXA Desktop. Every version is reviewed before players can see it."));
+        LinearLayout studio = Ui.card(m);
+        LinearLayout sh = Ui.row(m, 12);
+        sh.addView(Ui.iconCircle(m, R.drawable.ic_bx_sparkle, 44, Ui.ACCENT_HOVER));
+        LinearLayout st = Ui.column(m, 2);
+        st.addView(Ui.h2(m, "BLOXA Studio"));
+        st.addView(Ui.muted(m, "Bikin game tanpa coding: template, benda, aturan \"Ketika… maka…\", dan blok kode."));
+        sh.addView(st, Ui.weight(1));
+        studio.addView(sh, Ui.matchWidth());
+        studio.addView(Ui.button(m, "Buka BLOXA Studio", Ui.Variant.PRIMARY, R.drawable.ic_bx_sparkle, v -> StudioActivity.start(m, null, null, null, null)), Ui.matchWidth());
+        return m.scroll(head, studio, tiles, Ui.sectionHeader(m, "Your games", null, null), list,
+                Ui.subtle(m, "Every version is reviewed by a moderator before players can see it."));
+    }
+
+    /** Opens one of my games in BLOXA Studio: its newest package, or a blank world for it. */
+    private void editInStudio(View busy, JSONObject g) {
+        String id = g.optString("id");
+        busy.setEnabled(false);
+        m.call("dev.latest_package_url", args("game_id", id), (Object r) -> {
+            busy.setEnabled(true);
+            if (r instanceof JSONObject) {
+                JSONObject o = (JSONObject) r;
+                StudioActivity.start(m, id, g.optString("title"), o.optString("url"), o.isNull("sha256") ? null : o.optString("sha256"));
+            } else {
+                StudioActivity.start(m, id, g.optString("title"), null, null);
+            }
+        }, e -> { busy.setEnabled(true); m.toast(e.getMessage(), true); });
     }
 
     private View tile(String value, String caption) {
@@ -339,13 +363,15 @@ final class AccountScreens {
         versions.addView(Ui.h2(m, "Versions"));
         LinearLayout vlist = Ui.column(m, 8);
         versions.addView(vlist, Ui.matchWidth());
-        versions.addView(Ui.subtle(m, "Submit new versions from BLOXA Desktop."));
+        Button edit = Ui.button(m, "Edit di BLOXA Studio", Ui.Variant.PRIMARY, R.drawable.ic_bx_sparkle, null);
+        edit.setOnClickListener(v -> editInStudio(edit, g));
+        versions.addView(Ui.subtle(m, "Edit in BLOXA Studio and press Unggah to submit a new version."));
         CoverView cover = new CoverView(m, 16f / 9f, 16);
         cover.setGame(g.optString("id"), g.optString("title"), g.isNull("thumbnail_url") ? null : g.optString("thumbnail_url"), true);
         LinearLayout head = Ui.row(m, 8);
         head.addView(Ui.text(m, g.optString("title"), Ui.Type.H1, Ui.TEXT), Ui.weight(1));
         head.addView(statusTag(g.optString("status")));
-        m.setPage("Manage game", m.scroll(cover, head, chartCard, versions));
+        m.setPage("Manage game", m.scroll(cover, head, edit, chartCard, versions));
         m.call("dev.stats", args("game_id", g.optString("id")), (JSONArray stats) -> {
             int[] plays = new int[stats.length()];
             int total = 0, favs = 0;

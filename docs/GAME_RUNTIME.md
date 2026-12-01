@@ -108,6 +108,12 @@ Cari Harta, Bertahan Hidup — generators of ordinary projects. **🧩 Blok kode
 drag-and-drop block workspace; every stack under a KETIKA hat is a rule in the same `rules` data. Rules with control
 blocks show read-only in the Aturan panel with "Buka di Blok kode".
 Desktop: **Create** (formerly "Developer") → **Buka BLOXA Studio** or **Edit di Studio** on a game (opens its newest package).
+Android/tablets: **Create → Buka BLOXA Studio** (or **Edit di BLOXA Studio** on a game) opens `StudioActivity`, a
+full-screen WebView serving `assets/studio` + `assets/play` on a private origin. Touch UI: tap an item then tap the
+world to place, tap to select, drag a selected object or its (larger) arrows, one finger turns the camera, two fingers
+pan/zoom; the panel becomes a drawer (☰) on narrow screens. Save uses the Android file picker and Unggah goes through
+the C++ core (`dev.publish_package`: create game if needed → next version → storage upload → submit). Editing an
+existing game downloads its newest package via `dev.latest_package_url` (signed URL, SHA-256 checked).
 Standalone: `cd web && python -m http.server 8080` → `http://localhost:8080/studio/` (everything but Unggah).
 
 ## Publishing a game

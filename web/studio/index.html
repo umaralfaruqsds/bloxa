@@ -146,7 +146,26 @@
     .vars { display:flex; flex-direction:column; gap:5px; }
     .varrow { display:grid; grid-template-columns:1fr 70px auto auto; gap:5px; align-items:center; }
     #playFrame { position:fixed; inset:0; width:100%; height:100%; border:0; z-index:60; background:#000; }
-    @media (max-width: 900px) { .panel { width:270px; } .gname { display:none; } }
+    .panelbtn { display:none; }
+    .placing { position:absolute; right:12px; top:12px; background:var(--danger); border-color:var(--danger); color:#fff; font-weight:700; padding:9px 14px; }
+    @media (max-width: 1000px) {
+      .gname, .dirty, .lbl { display:none; }
+      .panelbtn { display:inline-block; }
+      .main { position:relative; }
+      .panel { position:absolute; right:0; top:0; bottom:0; z-index:20; width:min(340px, 88vw); transform:translateX(105%); transition:transform .2s ease; box-shadow:-12px 0 30px rgba(0,0,0,.45); }
+      .panel.open { transform:none; }
+    }
+    /* touch screens: bigger targets */
+    body.touch button { min-height:40px; }
+    body.touch .top { gap:6px; }
+    body.touch .item { width:84px; height:78px; }
+    body.touch .tools button { padding:10px 14px; }
+    body.touch input, body.touch select { min-height:36px; font-size:15px; }
+    body.touch .prow { grid-template-columns:96px 1fr; }
+    body.touch .sw { width:30px; height:30px; }
+    .blk, .bloose { touch-action:none; }
+    .bws { touch-action:pan-x pan-y; }
+    body.touch .blk select, body.touch .blk input { min-height:30px; font-size:14px; }
   </style>
 </head>
 <body>
@@ -160,12 +179,13 @@
       <button id="redo" title="Ulangi (Ctrl+Y)">↷</button>
       <span class="gname" id="gname"></span><span class="dirty" id="dirty"></span>
       <span class="sp"></span>
-      <button id="new" title="Game baru">＋ Baru</button>
-      <button id="open" title="Buka file .bloxa">📂 Buka</button>
-      <button id="save" title="Simpan file .bloxa (Ctrl+S)">💾 Simpan</button>
-      <button id="upload" title="Kirim ke BLOXA untuk direview">⬆ Unggah</button>
-      <button id="blocksBtn" title="Editor blok kode (cara C)">🧩 Blok kode</button>
-      <button id="play" class="play" title="Coba main (F5)">▶ Coba main</button>
+      <button id="new" title="Game baru">＋<span class="lbl"> Baru</span></button>
+      <button id="open" title="Buka file .bloxa">📂<span class="lbl"> Buka</span></button>
+      <button id="save" title="Simpan file .bloxa (Ctrl+S)">💾<span class="lbl"> Simpan</span></button>
+      <button id="upload" title="Kirim ke BLOXA untuk direview">⬆<span class="lbl"> Unggah</span></button>
+      <button id="blocksBtn" title="Editor blok kode (cara C)">🧩<span class="lbl"> Blok kode</span></button>
+      <button id="play" class="play" title="Coba main (F5)">▶<span class="lbl"> Coba main</span></button>
+      <button id="panelBtn" class="panelbtn" title="Tampilkan/sembunyikan panel">☰</button>
       <input type="file" id="file" accept=".bloxa,application/zip" hidden>
     </header>
 
@@ -179,6 +199,7 @@
           <button id="tDup" title="Duplikat (Ctrl+D)">⧉ Duplikat</button>
           <button id="tDel" title="Hapus (Delete)">🗑 Hapus</button>
         </div>
+        <button class="placing" id="placing" hidden>✕ Batal menaruh</button>
         <div class="hint" id="hint"></div>
       </div>
       <aside class="panel" id="panel"></aside>

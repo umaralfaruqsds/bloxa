@@ -90,8 +90,9 @@ dependencies {
 // The BLOXA game player (web/play, runtime bloxa-scene-v1) ships inside the APK as assets/play.
 def playerAssets = layout.buildDirectory.dir('generated/bloxaPlayerAssets')
 tasks.register('copyBloxaPlayer', Copy) {
-    from(rootProject.file('../web/play')) { exclude 'games/**' }
-    into playerAssets.map { it.dir('play') }
+    into playerAssets
+    from(rootProject.file('../web/play')) { exclude 'games/**'; into 'play' }
+    from(rootProject.file('../web/studio')) { into 'studio' }   // BLOXA Studio for tablets
 }
 android.sourceSets.main.assets.srcDir(playerAssets)
 tasks.named('preBuild') { dependsOn 'copyBloxaPlayer' }

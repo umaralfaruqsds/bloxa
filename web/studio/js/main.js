@@ -9,6 +9,22 @@ import { TEMPLATES } from './templates.js';
 import { validateManifest, validateScene, loadPackageFromBuffer, loadPackageFromUrl } from '../../play/js/package.js';
 
 const $ = (s) => document.querySelector(s);
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+document.body.classList.toggle('touch', TOUCH);
+
+// ---- Android app bridge (BLOXA Studio inside the BLOXA Android app) -------------------------------
+const NATIVE = window.BloxaAndroid || null;
+const nativePending = new Map();
+let nativeReq = 0;
+window.__bloxaNative = (id, res) => { const p = nativePending.get(id); if (p) { nativePending.delete(id); p(res); } };
+function nativeCall(fn, ...args) {
+  return new Promise((resolve) => { const id = ++nativeReq; nativePending.set(id, resolve); NATIVE[fn](id, ...args); });
+}
+function b64url(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
 const AUTOSAVE = 'bloxa.studio.project';
 
 let doc = new Doc(blankProject());
@@ -82,9 +98,14 @@ async function openBuffer(buf, label) {
 // ---- hint + tools ------------------------------------------------------------------------------
 function updateHint() {
   const hint = $('#hint');
-  if (editor.placing) hint.innerHTML = `<b>Klik</b> untuk menaruh ${editor.placing.label} · <b>Shift+klik</b> taruh banyak · <b>Esc</b> batal`;
+  if (TOUCH) {
+    if (editor.placing) hint.innerHTML = `<b>Ketuk</b> dunia untuk menaruh ${editor.placing.label}`;
+    else if (editor.selected) hint.innerHTML = '<b>Seret</b> benda terpilih atau panahnya · ketuk benda lain untuk memilihnya · mode <b>Ukuran</b>: seret kotak di sisi';
+    else hint.innerHTML = '<b>Ketuk benda</b> di bawah lalu ketuk dunia · <b>1 jari</b>: putar kamera · <b>2 jari</b>: geser & zoom';
+  } else if (editor.placing) hint.innerHTML = `<b>Klik</b> untuk menaruh ${editor.placing.label} · <b>Shift+klik</b> taruh banyak · <b>Esc</b> batal`;
   else if (editor.selected) hint.innerHTML = '<b>Geser</b> benda atau panahnya untuk memindah · <b>Ukuran</b>: tarik kotak di sisi · <b>Delete</b> hapus';
   else hint.innerHTML = '<b>Pilih benda</b> di bawah lalu klik di dunia · <b>Klik kanan + geser</b> putar kamera · <b>Scroll</b> zoom · <b>WASD</b> jalan';
+  $('#placing').hidden = !editor.placing;
   $('#tools').hidden = !editor.selected || !!editor.placing;
   $('#tMove').classList.toggle('on', editor.mode === 'move');
   $('#tSize').classList.toggle('on', editor.mode === 'size');
@@ -113,9 +134,14 @@ function deleteSelected() {
 }
 
 // ---- actions ------------------------------------------------------------------------------------
-function save() {
+async function save() {
   try {
     const { zip } = buildPackage();
+    if (NATIVE) {
+      const res = await nativeCall('saveFile', b64url(zip), `${slug(doc.p.name)}.bloxa`);
+      if (res.ok) { doc.markSaved(); onDocChange(); toast('File .bloxa disimpan'); } else toast(res.message, true);
+      return;
+    }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
     a.download = `${slug(doc.p.name)}.bloxa`;
@@ -149,6 +175,7 @@ function play() {
 }
 
 async function desktopApi() {
+  if (NATIVE) return { android: true, signedIn: NATIVE.signedIn() };
   try {
     const r = await fetch('../api/info', { cache: 'no-store' });
     if (!r.ok) return null;
@@ -161,10 +188,10 @@ async function upload() {
   try { built = buildPackage(); } catch (e) { toast(e.message, true); return; }
   const info = await desktopApi();
   if (!info) {
-    toast('Unggah langsung hanya bisa dari aplikasi BLOXA Desktop (menu Create → Buka BLOXA Studio). Atau Simpan, lalu unggah file .bloxa lewat menu Create.', true);
+    toast('Unggah langsung hanya bisa dari aplikasi BLOXA (Desktop atau Android) (menu Create → Buka BLOXA Studio). Atau Simpan, lalu unggah file .bloxa lewat menu Create.', true);
     return;
   }
-  if (!info.signedIn) { toast('Masuk ke akun BLOXA di aplikasi Desktop dulu.', true); return; }
+  if (!info.signedIn) { toast('Masuk ke akun BLOXA di aplikasi dulu.', true); return; }
   const m = document.createElement('div');
   m.className = 'modal';
   const existing = doc.p.gameId || info.gameId;
@@ -179,6 +206,15 @@ async function upload() {
     ev.target.disabled = true;
     ev.target.textContent = 'Mengunggah…';
     try {
+      if (NATIVE) {
+        const res = await nativeCall('upload', b64url(built.zip), built.manifest.title, (doc.p.description || '').slice(0, 900), existing || '');
+        if (!res.ok) throw new Error(res.message || 'Unggah gagal');
+        doc.p.gameId = res.gameId;
+        onDocChange();
+        m.remove();
+        toast(`Terkirim! Versi ${res.version} menunggu review moderator.`);
+        return;
+      }
       const r = await fetch('../api/upload', {
         method: 'POST',
         headers: {
@@ -252,9 +288,11 @@ function bindKeys() {
   });
 }
 
+function narrow() { return innerWidth <= 1000; }
+
 async function boot() {
   editor = new Editor($('#viewport'), doc, {
-    onSelect: (id) => { panel?.show(id); updateHint(); },
+    onSelect: (id) => { panel?.show(id); updateHint(); if (id && narrow()) $('#panel').classList.add('open'); },
     onPlaced: (o, rule) => { if (rule) toast(`${displayName(o)} ditaruh — aturan otomatis ditambahkan (lihat tab Aturan)`); },
   });
   blocks = new BlockEditor($('#blocks'), () => doc, { toast });
@@ -263,6 +301,9 @@ async function boot() {
   doc.on(onDocChange);
   doc.on(() => blocks.render());
   $('#blocksBtn').onclick = () => blocks.open();
+  $('#panelBtn').onclick = () => $('#panel').classList.toggle('open');
+  $('#placing').onclick = () => { editor.cancelPlacing(); updateHint(); };
+  if (TOUCH) editor.touchScale = 1.5;
   buildDock();
   bindKeys();
   $('#undo').onclick = () => doc.undo();

@@ -1,4 +1,5 @@
 #include "features/app/app_facade.hpp"
+#include "core/util/encoding.hpp"
 
 #include <algorithm>
 
@@ -158,6 +159,12 @@ json App::handle(const std::string& op, const json& a) {
     if (op == "dev.games") return developer_->my_games();
     if (op == "dev.versions") return developer_->versions(str(a, "game_id"));
     if (op == "dev.stats") return developer_->stats(str(a, "game_id"));
+    if (op == "dev.publish_package") {
+        return developer_->publish_package(opt_str(a, "game_id"), opt_str(a, "title"), opt_str(a, "description"),
+                                           util::base64url_decode(str(a, "package_b64")), str(a, "sha256"),
+                                           a.contains("manifest") ? a["manifest"] : json(nullptr));
+    }
+    if (op == "dev.latest_package_url") return developer_->latest_package_url(str(a, "game_id"));
 
     // ---- application
     if (op == "app.clear_cache") { cache_->clear_user(); return true; }
