@@ -45,6 +45,12 @@ public final class StudioAction {
                     throw BloxaException.from(e);
                 }
             }
+
+            @Override public Map<String, Object> ai(String prompt) {
+                // signed-in user's token goes along automatically; the AI key stays in the Edge Function secret
+                return app.ctx.client().call(com.bloxa.networking.Endpoints.Route.of("POST /functions/v1/studio-ai"),
+                        Map.of("prompt", prompt), new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {});
+            }
         });
     }
 

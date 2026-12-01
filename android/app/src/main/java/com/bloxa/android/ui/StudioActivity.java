@@ -209,6 +209,24 @@ public final class StudioActivity extends Activity {
             });
         }
 
+        /** BLOXA Studio AI helper; replies with window.__bloxaNative(id, {ok, message, objects, remaining} | {ok:false, message}). */
+        @JavascriptInterface public void ai(int id, String prompt) {
+            io.execute(() -> {
+                JSONObject res = new JSONObject();
+                try {
+                    Object r = NativeBridge.callSync("studio.ai", NativeBridge.args("prompt", prompt == null ? "" : prompt));
+                    JSONObject o = (JSONObject) r;
+                    res.put("ok", true).put("message", o.optString("message")).put("objects", o.optJSONArray("objects"))
+                            .put("remaining", o.opt("remaining"));
+                } catch (NativeBridge.BloxaError e) {
+                    put(res, e.getMessage());
+                } catch (Exception e) {
+                    put(res, "AI gagal.");
+                }
+                reply(id, res);
+            });
+        }
+
         /** Lets the user choose where to save the .bloxa (no storage permission needed). */
         @JavascriptInterface public void saveFile(int id, String packageB64, String fileName) {
             byte[] bytes = Base64.decode(packageB64, Base64.URL_SAFE | Base64.NO_WRAP);

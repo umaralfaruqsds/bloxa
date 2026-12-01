@@ -15,6 +15,7 @@ an Android app whose logic is C++ (NDK) and a Java/JavaFX desktop app. One accou
 | `desktop/` | JavaFX desktop app (Gradle) |
 | `web/play/` | Scene player for `bloxa-scene-v1` games (browser, WebGL) — see [Game runtime](docs/GAME_RUNTIME.md) |
 | `games/` | Game package sources (data only); `node scripts/pack-game.mjs games/<name>` builds the `.bloxa` |
+| `web/studio/` | BLOXA Studio (no-code editor, templates, blocks, custom objects, 🤖 AI helper — see [Studio AI](docs/STUDIO_AI.md)) |
 | `docs/` | [Architecture](docs/ARCHITECTURE.md) · [Design system](docs/DESIGN_SYSTEM.md) · [Schema](docs/DATABASE_SCHEMA.md) · [API](docs/API_REFERENCE.md) · [Security](docs/SECURITY.md) · [Build](docs/BUILD_GUIDE.md) · [Plan & status](docs/IMPLEMENTATION_PLAN.md) |
 
 ## Quick start

@@ -176,6 +176,88 @@ function savePrefab(objs, name) {
   buildDock();
   toast(`⭐ "${pf.name}" tersimpan di Buatanku (baris bawah, paling kanan)`);
 }
+function addToLibrary(pf) {
+  const lib = prefabLibrary().filter((x) => x.id !== pf.id);
+  lib.push(pf);
+  try { localStorage.setItem(PREFABS, JSON.stringify(lib.slice(-60))); } catch { /* full */ }
+  doc.p.prefabs = [...(doc.p.prefabs || []), pf];
+  buildDock();
+}
+
+// ---- 🤖 AI helper (BLOXA Studio inside the Desktop or Android app; the AI key never reaches this page) -----
+const AI_EXAMPLES = ['rumah 2 lantai dengan tangga', 'jembatan di atas lava', 'parkour 8 lompatan dengan koin', 'pohon besar', 'menara pengawas', 'labirin kecil'];
+async function askAi(prompt) {
+  if (NATIVE && NATIVE.ai) {
+    const res = await nativeCall('ai', prompt);
+    if (!res.ok) throw new Error(res.message || 'AI gagal');
+    return res;
+  }
+  const info = await desktopApi();
+  if (!info) throw new Error('Asisten AI hanya ada di aplikasi BLOXA (Desktop atau Android).');
+  if (!info.signedIn) throw new Error('Masuk ke akun BLOXA di aplikasi dulu.');
+  const r = await fetch('../api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) });
+  const res = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(res.message || `AI gagal (${r.status})`);
+  return res;
+}
+function setupAi() {
+  const modal = $('#aiModal'), input = $('#aiPrompt'), out = $('#aiResult'), go = $('#aiGo');
+  $('#aiBtn').onclick = () => { modal.hidden = false; setTimeout(() => input.focus(), 50); };
+  $('#aiClose').onclick = () => { modal.hidden = true; };
+  for (const ex of AI_EXAMPLES) {
+    const b = document.createElement('button');
+    b.textContent = ex;
+    b.onclick = () => { input.value = ex; input.focus(); };
+    $('#aiChips').append(b);
+  }
+  go.onclick = async () => {
+    const prompt = input.value.trim();
+    if (prompt.length < 3) { toast('Tulis dulu benda yang kamu mau', true); return; }
+    go.disabled = true;
+    go.innerHTML = '<span class="spin">✨</span> AI sedang menyusun…';
+    out.hidden = true;
+    try {
+      const res = await askAi(prompt);
+      const objects = Array.isArray(res.objects) ? res.objects : [];
+      out.hidden = false;
+      out.replaceChildren();
+      const msg = document.createElement('div');
+      msg.textContent = `🤖 ${res.message || 'Selesai.'}`;
+      out.append(msg);
+      if (!objects.length) { const n = document.createElement('p'); n.className = 'phint'; n.textContent = 'AI tidak membuat benda. Coba kata-kata lain.'; out.append(n); return; }
+      const name = prompt.slice(0, 30);
+      const pf = Doc.makePrefab(objects.map((o) => ({ ...o })), name);
+      const info = document.createElement('p');
+      info.className = 'phint';
+      info.textContent = `${pf.parts.length} bagian · ukuran ${pf.size.map((v) => Math.round(v)).join(' × ')} m${res.remaining != null ? ` · sisa jatah hari ini: ${res.remaining}` : ''}`;
+      out.append(info);
+      const row = document.createElement('div');
+      row.className = 'row';
+      const place = document.createElement('button');
+      place.className = 'primary';
+      place.textContent = '📍 Taruh di dunia';
+      place.onclick = () => {
+        modal.hidden = true;
+        editor.select(null);
+        editor.startPlacing({ type: 'prefab', prefab: pf, label: pf.name, icon: '🤖', props: { size: pf.size } });
+        updateHint();
+        toast('Klik/ketuk di dunia untuk menaruh hasil AI');
+      };
+      const keep = document.createElement('button');
+      keep.textContent = '⭐ Simpan ke Buatanku';
+      keep.onclick = () => { addToLibrary(pf); keep.disabled = true; toast(`⭐ "${pf.name}" tersimpan di Buatanku`); };
+      row.append(place, keep);
+      out.append(row);
+    } catch (e) {
+      out.hidden = false;
+      out.textContent = `⚠️ ${e.message}`;
+    } finally {
+      go.disabled = false;
+      go.textContent = '✨ Buat';
+    }
+  };
+}
+
 function removePrefab(id) {
   const lib = prefabLibrary().filter((x) => x.id !== id);
   try { localStorage.setItem(PREFABS, JSON.stringify(lib)); } catch { /* ignore */ }
@@ -378,6 +460,7 @@ async function boot() {
   doc.on(onDocChange);
   doc.on(() => blocks.render());
   $('#blocksBtn').onclick = () => blocks.open();
+  setupAi();
   $('#panelBtn').onclick = () => $('#panel').classList.toggle('open');
   $('#placing').onclick = () => { editor.cancelPlacing(); updateHint(); };
   if (TOUCH) editor.touchScale = 1.5;

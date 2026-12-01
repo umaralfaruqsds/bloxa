@@ -45,3 +45,6 @@ policy = "per_worker"
 
 [functions.grant-reward]
 verify_jwt = false
+
+[functions.studio-ai]
+verify_jwt = true

@@ -33,6 +33,9 @@ class StudioServerTest {
                 seen.set(title + "|" + description + "|" + gameId + "|" + zip.length);
                 return Map.of("gameId", "00000000-0000-0000-0000-000000000001", "version", "1.0.0");
             }
+            public Map<String, Object> ai(String prompt) {
+                return Map.of("message", "Rumah jadi: " + prompt, "objects", java.util.List.of(Map.of("type", "block", "pos", java.util.List.of(0, 1, 0), "size", java.util.List.of(2, 2, 2))));
+            }
         });
         URI studio = GamePlayer.get().studio(null, null, null);
         String base = studio.toString();
@@ -62,6 +65,17 @@ class StudioServerTest {
         assertEquals(200, ok.statusCode(), ok.body());
         assertTrue(ok.body().contains("\"version\":\"1.0.0\""));
         assertEquals("Contoh Parkour|Halo dunia|null|" + zip.length, seen.get());
+
+        // AI helper goes through the backend too (same-origin only)
+        URI ai = URI.create(base + "../api/ai").normalize();
+        HttpResponse<String> aiOk = http.send(HttpRequest.newBuilder(ai).header("Origin", origin).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"prompt\":\"rumah kecil\"}")).build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, aiOk.statusCode(), aiOk.body());
+        assertTrue(aiOk.body().contains("Rumah jadi: rumah kecil"));
+        assertEquals(403, http.send(HttpRequest.newBuilder(ai).header("Origin", "https://evil.example")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"prompt\":\"rumah\"}")).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
+        assertEquals(400, http.send(HttpRequest.newBuilder(ai).header("Origin", origin)
+                .POST(HttpRequest.BodyPublishers.ofString("{\"prompt\":\"x\"}")).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
 
         // an existing game opens its package for editing
         UUID id = UUID.randomUUID();

@@ -32,6 +32,8 @@ public final class GamePlayer {
         boolean signedIn();
         /** Creates the game if gameId is null, then submits the package as a new version. Returns {gameId, version}. */
         Map<String, Object> upload(byte[] zip, String title, String description, UUID gameId) throws Exception;
+        /** BLOXA Studio AI helper: prompt -> {message, objects, remaining} (via the studio-ai Edge Function). */
+        Map<String, Object> ai(String prompt) throws Exception;
     }
     private static final Map<String, String> TYPES = Map.of(
             "html", "text/html; charset=utf-8", "js", "text/javascript; charset=utf-8", "css", "text/css; charset=utf-8",
@@ -180,13 +182,30 @@ public final class GamePlayer {
             json(ex, 200, Map.of("desktop", true, "signedIn", b != null && b.signedIn()));
             return;
         }
-        if (!"upload".equals(name) || !"POST".equals(ex.getRequestMethod())) { send(ex, 404, "text/plain", new byte[0]); return; }
+        if (!("upload".equals(name) || "ai".equals(name)) || !"POST".equals(ex.getRequestMethod())) { send(ex, 404, "text/plain", new byte[0]); return; }
         String origin = ex.getRequestHeaders().getFirst("Origin");
         if (origin == null || !origin.equals("http://127.0.0.1:" + server.getAddress().getPort())) {
             json(ex, 403, Map.of("message", "Forbidden"));
             return;
         }
         if (b == null || !b.signedIn()) { json(ex, 401, Map.of("message", "Masuk ke akun BLOXA di aplikasi Desktop dulu.")); return; }
+        if ("ai".equals(name)) {
+            byte[] raw;
+            try (InputStream in = ex.getRequestBody()) { raw = in.readNBytes(4097); }
+            if (raw.length > 4096) { json(ex, 413, Map.of("message", "Permintaan terlalu panjang.")); return; }
+            String prompt;
+            try {
+                prompt = com.bloxa.serialization.Json.mapper().readTree(raw).path("prompt").asText("").strip();
+            } catch (IOException e) { json(ex, 400, Map.of("message", "Permintaan tidak valid.")); return; }
+            if (prompt.length() < 3 || prompt.length() > 300) { json(ex, 400, Map.of("message", "Tulis permintaan 3–300 huruf.")); return; }
+            try {
+                json(ex, 200, b.ai(prompt));
+            } catch (Exception e) {
+                Throwable t = e instanceof java.util.concurrent.CompletionException && e.getCause() != null ? e.getCause() : e;
+                json(ex, 400, Map.of("message", t.getMessage() == null ? "AI gagal." : t.getMessage()));
+            }
+            return;
+        }
         byte[] body;
         try (InputStream in = ex.getRequestBody()) { body = in.readNBytes(MAX_UPLOAD + 1); }
         if (body.length == 0 || body.length > MAX_UPLOAD) { json(ex, 413, Map.of("message", "Paket harus 1 byte sampai 50 MB.")); return; }

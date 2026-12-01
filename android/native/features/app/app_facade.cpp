@@ -165,6 +165,12 @@ json App::handle(const std::string& op, const json& a) {
                                            a.contains("manifest") ? a["manifest"] : json(nullptr));
     }
     if (op == "dev.latest_package_url") return developer_->latest_package_url(str(a, "game_id"));
+    if (op == "studio.ai") {
+        // BLOXA Studio AI helper: the signed-in user's token is sent; the AI key lives only in the Edge Function secret
+        const std::string prompt = str(a, "prompt");
+        if (prompt.size() < 3 || prompt.size() > 1200) throw BloxaError("VALIDATION_FAILED", "Tulis permintaan 3–300 huruf.");
+        return client_->call(api::Route::of("POST /functions/v1/studio-ai"), json{{"prompt", prompt}});
+    }
 
     // ---- application
     if (op == "app.clear_cache") { cache_->clear_user(); return true; }
